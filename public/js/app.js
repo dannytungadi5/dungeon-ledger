@@ -77,7 +77,7 @@ function renderVerifiedBadge() {
   const badge = document.getElementById('ledger-verified');
   if (!badge) return;
   badge.textContent = v.ok
-    ? `Ledger verified (${v.checks} checks)`
+    ? `Ledger verified (${v.checks} ${v.checks === 1 ? "check" : "checks"})`
     : `${v.errors.length} ledger errors`;
   badge.className = v.ok ? 'ledger-verified' : 'ledger-verified ledger-error';
 }
