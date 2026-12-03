@@ -153,6 +153,7 @@ function renderRunBanner() {
       ?.addEventListener('click', () => openModal('death-screen'));
   } else {
     banner.hidden = true;
+    banner.className = 'run-banner';
     banner.innerHTML = '';
   }
 }
@@ -420,6 +421,29 @@ function setupTransactionForm() {
     if (!open) renderAdvancedPreview();
   });
 
+  // Keep Category in sync with Type: only show categories that fit the type.
+  const syncCategoryToType = () => {
+    const sel = form?.querySelector('[name=category]');
+    const typeVal = form?.querySelector('[name=type]')?.value;
+    if (!sel) return;
+    const want = typeVal === 'income' ? 'Income' : 'Expenses';
+    sel.querySelectorAll('optgroup').forEach(g => {
+      const on = g.label === want;
+      g.disabled = !on;
+      g.hidden = !on;
+    });
+    const cur = sel.selectedOptions[0];
+    if (!cur || cur.parentElement.label !== want) {
+      const first = sel.querySelector(`optgroup[label="${want}"] option`);
+      if (first) sel.value = first.value;
+    }
+  };
+  form?.querySelector('[name=type]')?.addEventListener('change', () => {
+    syncCategoryToType();
+    if (advPanel?.style.display !== 'none') renderAdvancedPreview();
+  });
+  syncCategoryToType();
+
   form?.addEventListener('input', e => {
     if (advPanel?.style.display !== 'none') renderAdvancedPreview();
     // Clear any stale validation error as soon as the user edits a field
@@ -436,13 +460,24 @@ function setupTransactionForm() {
     const data       = new FormData(form);
     const type       = data.get('type');
     const dateVal    = data.get('date');
-    const amountRp   = parseInt(data.get('amount'), 10);
+    const amountRaw  = String(data.get('amount') ?? '').trim();
     const category   = data.get('category');
     const memo       = data.get('memo');
     const account    = data.get('account');
 
-    if (!dateVal || !amountRp || !category || !memo || !account) {
+    if (!dateVal || !amountRaw || !category || !memo || !account) {
       showError(errorEl, 'All fields are required.');
+      return;
+    }
+    // Validate the raw string BEFORE converting: never silently truncate decimals.
+    if (!/^[0-9]+$/.test(amountRaw) || Number(amountRaw) < 1) {
+      showError(errorEl, 'Amount must be a positive whole rupiah');
+      return;
+    }
+    const amountRp = Number(amountRaw);
+    const wantPrefix = type === 'expense' ? 'Expenses:' : 'Income:';
+    if (!category.startsWith(wantPrefix)) {
+      showError(errorEl, `Pick a ${type} category for this transaction.`);
       return;
     }
 
@@ -453,7 +488,7 @@ function setupTransactionForm() {
       result = expense(state.ledger,
         { date: dateVal, memo, category, amount: amountCents, from: account });
     } else {
-      const incomeCat = category.startsWith('Income:') ? category : `Income:${category}`;
+      const incomeCat = category;
       result = income(state.ledger,
         { date: dateVal, memo, category: incomeCat, amount: amountCents, to: account });
     }
@@ -519,7 +554,8 @@ function renderAdvancedPreview() {
   const data        = new FormData(form);
   const type        = data.get('type');
   const dateVal     = data.get('date') || '—';
-  const amountRp    = parseInt(data.get('amount'), 10) || 0;
+  const amountRaw   = String(data.get('amount') ?? '').trim();
+  const amountRp    = /^[0-9]+$/.test(amountRaw) ? Number(amountRaw) : 0;
   const category    = data.get('category') || '—';
   const memo        = data.get('memo') || '—';
   const account     = data.get('account') || '—';
@@ -529,7 +565,7 @@ function renderAdvancedPreview() {
     ? [{ account: category, amount:  amountCents, side: 'DR' },
        { account,           amount: -amountCents, side: 'CR' }]
     : (() => {
-        const ic = category.startsWith('Income:') ? category : `Income:${category}`;
+        const ic = category;
         return [{ account,  amount:  amountCents, side: 'DR' },
                 { account: ic, amount: -amountCents, side: 'CR' }];
       })();

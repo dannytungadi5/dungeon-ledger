@@ -89,7 +89,7 @@ function validateTransaction(transaction) {
     }
     
     if (typeof posting.amount !== 'number' || !Number.isInteger(posting.amount)) {
-      return { valid: false, error: 'Each posting amount must be an integer (cents)' };
+      return { valid: false, error: 'Each posting amount must be a whole number of rupiah' };
     }
   }
   
@@ -145,7 +145,7 @@ function checkBalanceConstraints(ledger, transaction) {
     if (accountInfo.type === ACCOUNT_TYPES.ASSET && !accountInfo.creditAllowed && newBalance < 0) {
       return { 
         ok: false, 
-        error: `Transaction would make asset account "${accountName}" negative (${newBalance} cents)` 
+        error: `Transaction would make asset account "${accountName}" negative (${formatCurrencyWhole(newBalance)})` 
       };
     }
   }
@@ -255,7 +255,7 @@ export function setMonthlyBudget(ledger, month, totalBudget, categoryBudgets = {
   }
   
   if (typeof totalBudget !== 'number' || !Number.isInteger(totalBudget) || totalBudget < 0) {
-    return { ok: false, error: 'Total budget must be a non-negative integer (cents)' };
+    return { ok: false, error: 'Total budget must be a non-negative whole amount in rupiah' };
   }
   
   const newLedger = {

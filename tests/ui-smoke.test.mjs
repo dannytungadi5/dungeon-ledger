@@ -226,6 +226,24 @@ export default async function uiSmokeTests() {
       throw new Error('new whole-rupiah message missing');
   });
 
+  await runAsyncTest('no user-facing error in ledger.js mentions cents', async () => {
+    const ledger = await readFile(join(root, 'public/js/ledger.js'), 'utf8');
+    const bad = ledger.split('\n').filter(l => /error:/.test(l) && /cents/i.test(l));
+    if (bad.length) throw new Error('error string mentions cents: ' + bad[0].trim());
+    const { createLedger, expense } = await import('../public/js/ledger.js');
+    const r = expense(createLedger(), { date: '2026-11-02', memo: 'x', category: 'Expenses:Food', amount: 45413500000, from: 'Assets:Cash' });
+    if (r.ok) throw new Error('overdraft unexpectedly accepted');
+    if (/cents/i.test(r.error) || !r.error.includes('Rp')) throw new Error('overdraft error not in rupiah: ' + r.error);
+  });
+
+  await runAsyncTest('form rejects decimal amounts and keeps category in sync with type', async () => {
+    const app = await readFile(join(root, 'public/js/app.js'), 'utf8');
+    if (/parseInt\(data\.get\('amount'\)/.test(app)) throw new Error('form still parseInts the raw amount');
+    if (!app.includes("/^[0-9]+$/.test(amountRaw)")) throw new Error('raw amount validation missing');
+    if (!app.includes('syncCategoryToType')) throw new Error('type/category sync missing');
+    if (!app.includes("wantPrefix")) throw new Error('type/category prefix guard missing');
+  });
+
   await runAsyncTest('verify explainer dialog and peaceful note exist', async () => {
     const html = await readFile(join(root, 'public/index.html'), 'utf8');
     if (!html.includes('id="verify-dialog"')) throw new Error('verify dialog missing');
