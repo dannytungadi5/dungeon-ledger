@@ -37,10 +37,10 @@ Everything runs client-side; your data never leaves localStorage.
 
 ## How we built it
 Plain HTML/CSS/JS ES modules — no framework, no build step, no backend —
-deployed as a static site on Cloudflare Pages. Kiro was the development
-environment, used spec-first: three steering docs (product, design, tech) and
-three feature specs (requirements → design → tasks) drove the implementation,
-agent hooks re-ran the test suite on save, and a local MCP server
+deployed as a static site on Cloudflare Pages. Kiro CLI did the
+building, spec-first: three steering docs (accounting rules, game rules, tech
+rules) and three feature specs (requirements, design, tasks) drove the
+implementation, agent hooks re-ran the test suite, and a local MCP server
 (`validate_ledger`) exposes the same integrity checks the browser badge runs.
 Correctness is enforced by property-based testing with fast-check: 151 tests,
 ~2,500 property checks per run, including "trial balance is zero and the
@@ -72,6 +72,31 @@ script (public/js/tour.js, runs only with ?tour=1) and its evidence card
 (public/tour-evidence.txt). (7) round-3 review fixes: user-facing error messages in rupiah instead of cents, decimal amounts now rejected instead of silently truncated, Category kept in sync with Type, an empty run banner hidden after Reset, the Category re-sync after a successful post, "an expense/an income" grammar, the "1 check" badge grammar and strict budget-editor parsing, plus 3 tests. Items 4–7 were hand-built
 because Kiro's monthly credit limit was reached mid-project; Kiro's remaining
 planned work was completed by hand and is disclosed here.*
+
+## How Kiro was used
+- **Surface:** Kiro CLI (not the IDE, Web or Crew). Eight prompted sessions in
+  the terminal, one per milestone: project layer, ledger core, dungeon engine,
+  persistence/export/demo, UI, UI polish, review fixes, design pass.
+- **Spec-driven, not vibe coding:** `.kiro/specs/` holds three specs
+  (ledger-core, dungeon-run, persistence-export), each with EARS-style
+  requirements.md, design.md and tasks.md, written before the code.
+- **Steering:** `.kiro/steering/` has accounting-rules.md (every transaction
+  balances, integer cents, ledger is the source of truth), game-rules.md (HP =
+  remaining budget, permadeath, deterministic rooms) and tech-rules.md (static
+  only, pure modules with no DOM at import time). Every session started from
+  these.
+- **Hooks:** two JSON hooks in `.kiro/hooks/` run the test suite when ledger.js
+  or dungeon.js is saved and after a completed task.
+- **MCP:** `mcp/ledger-tools.js` is a stdio MCP server with a `validate_ledger`
+  tool, registered in `.kiro/settings/mcp.json`. It runs the same checks as the
+  in-browser badge, plus the CSV invariants.
+- **Property-based testing:** fast-check properties for balance conservation,
+  determinism, no mutation of the ledger by the game layer, HP bounds, and the
+  CSV round trip. 151 tests, 2,550 property checks.
+- **Custom agents and powers:** not used.
+- **Honest split:** roughly 95% of the code was written by Kiro CLI (our
+  estimate). The hand-written parts are listed individually in the disclosure
+  above.
 
 ## Challenges
 The hardest part was keeping the game honest with the books. HP must equal
