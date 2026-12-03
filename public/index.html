@@ -11,27 +11,25 @@
   <div class="app-container">
 
     <!-- ═══ Header ═══ -->
-    <header class="app-header" role="banner">
+    <header class="card app-header" role="banner">
       <h1 class="app-title">
-        <!-- SVG sword+ledger mark injected by app.js into #title-mark; plain text fallback -->
         <span id="title-mark" class="title-mark" aria-hidden="true"></span>
         Dungeon Ledger
       </h1>
       <p class="app-tagline">A real double-entry ledger that happens to be a roguelike.</p>
-
       <div class="header-controls">
         <span class="ledger-verified" id="ledger-verified" role="status" aria-live="polite">
           Ledger verified
         </span>
-
         <label class="toggle-peaceful">
-          <input type="checkbox" id="peaceful-toggle" aria-label="Peaceful mode — no permadeath">
+          <input type="checkbox" id="peaceful-toggle"
+            aria-label="Peaceful mode — no permadeath">
           Peaceful Mode
         </label>
-
         <label class="month-label">
           <span class="form-field-label">Month</span>
-          <input type="month" id="month-select" aria-label="Select month" class="month-input">
+          <input type="month" id="month-select" aria-label="Select month"
+            class="month-input">
         </label>
       </div>
     </header>
@@ -42,168 +40,183 @@
       <button class="btn-sm btn-stone" id="dismiss-demo">Dismiss</button>
     </div>
 
-    <!-- ═══ Transaction Form (mobile-first: form above map) ═══ -->
-    <section class="card section-form" aria-label="Log a transaction">
-      <h2>Log a Transaction</h2>
+    <!-- ═══ Main two-column wrapper (desktop) ═══ -->
+    <div class="main-layout">
 
-      <form id="tx-form" novalidate>
-        <div class="form-grid">
+      <!-- LEFT / full-width-mobile: HUD + Map -->
+      <div class="col-main">
 
-          <div class="form-row">
-            <label>
-              <span class="form-field-label">Type</span>
-              <select name="type" required aria-required="true">
-                <option value="expense">Expense</option>
-                <option value="income">Income</option>
-              </select>
-            </label>
-          </div>
+        <!-- HUD -->
+        <section class="card hud" aria-label="Player status">
+          <!-- Run-state banner lives here; hidden until run is terminal -->
+          <div id="run-banner" class="run-banner" hidden></div>
 
-          <div class="form-row">
-            <label>
-              <span class="form-field-label">Date</span>
-              <input type="date" name="date" required aria-required="true">
-            </label>
-          </div>
-
-          <div class="form-row">
-            <label>
-              <span class="form-field-label">Amount (Rp, whole rupiah)</span>
-              <input type="number" name="amount" required aria-required="true"
-                min="1" step="1" placeholder="e.g. 50000">
-            </label>
-          </div>
-
-          <div class="form-row">
-            <label>
-              <span class="form-field-label">Category</span>
-              <select name="category" required aria-required="true">
-                <optgroup label="Expenses">
-                  <option value="Expenses:Food">Food</option>
-                  <option value="Expenses:Transport">Transport</option>
-                  <option value="Expenses:Rent">Rent</option>
-                  <option value="Expenses:Utilities">Utilities</option>
-                  <option value="Expenses:Shopping">Shopping</option>
-                  <option value="Expenses:Entertainment">Entertainment</option>
-                  <option value="Expenses:Health">Health</option>
-                  <option value="Expenses:Subscriptions">Subscriptions</option>
-                  <option value="Expenses:Other">Other</option>
-                </optgroup>
-                <optgroup label="Income">
-                  <option value="Income:Salary">Salary</option>
-                  <option value="Income:Freelance">Freelance</option>
-                  <option value="Income:Other">Other Income</option>
-                </optgroup>
-              </select>
-            </label>
-          </div>
-
-          <div class="form-row">
-            <label>
-              <span class="form-field-label">Memo</span>
-              <input type="text" name="memo" required aria-required="true"
-                placeholder="e.g. Groceries at Indomaret">
-            </label>
-          </div>
-
-          <div class="form-row">
-            <label>
-              <span class="form-field-label">Asset Account</span>
-              <select name="account" required aria-required="true">
-                <option value="Assets:Cash">Cash</option>
-                <option value="Assets:Bank">Bank</option>
-              </select>
-            </label>
-          </div>
-
-        </div><!-- .form-grid -->
-
-        <div class="advanced-wrap">
-          <button type="button" id="show-advanced" class="btn-sm btn-stone">Show Advanced</button>
-          <div id="advanced-panel" style="display:none;margin-top:0.75rem">
-            <div id="advanced-preview" class="advanced-preview">
-              Fill in the form above to preview the posting.
+          <div class="hud-row">
+            <div class="hud-item">
+              <div class="hud-label">Budget remaining (HP)</div>
+              <!-- Fix 4: start neutral, no color class set until JS runs -->
+              <div class="hud-value" id="player-hp-num" aria-live="polite">— / 100 HP</div>
+              <div class="hp-bar" role="progressbar"
+                   aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"
+                   aria-label="Budget HP bar">
+                <div class="hp-bar-track">
+                  <div class="hp-bar-fill" id="hp-bar-fill" style="width:0%"></div>
+                </div>
+              </div>
+            </div>
+            <div class="hud-item">
+              <div class="hud-label">Budget</div>
+              <div class="hud-value amount" id="budget-remaining">—</div>
+            </div>
+            <div class="hud-item">
+              <div class="hud-label">Run State</div>
+              <span class="run-state run-state-active" id="run-state"
+                aria-live="polite">Active</span>
             </div>
           </div>
-        </div>
 
-        <div class="form-actions">
-          <button type="submit" class="btn-primary">Post Transaction</button>
-        </div>
+          <details class="budget-details">
+            <summary class="budget-summary">Edit monthly budget</summary>
+            <form id="budget-form" class="budget-form">
+              <div class="form-row">
+                <label>
+                  <span class="form-field-label">Monthly Budget (whole Rp)</span>
+                  <input type="number" name="total-budget" min="1" step="1"
+                    placeholder="e.g. 7500000" class="budget-input">
+                </label>
+              </div>
+              <button type="submit" class="btn-sm btn-stone"
+                style="margin-top:0.5rem">Set Budget</button>
+            </form>
+          </details>
+        </section>
 
-        <div class="form-error" id="transaction-error" role="alert"></div>
-      </form>
-    </section>
+        <!-- Dungeon Map -->
+        <section class="card dungeon-section" aria-label="Dungeon map">
+          <h2>Dungeon Map</h2>
+          <div id="dungeon-map" class="dungeon-map" role="list"
+            aria-label="Dungeon rooms"></div>
 
-    <!-- ═══ HUD ═══ -->
-    <section class="card hud" aria-label="Player status">
-
-      <!-- Run-state banner (victory / dead summary with "View report card" button) -->
-      <div id="run-banner" class="run-banner" hidden></div>
-
-      <div class="hud-row">
-
-        <div class="hud-item">
-          <div class="hud-label">Budget remaining (HP)</div>
-          <div class="hud-value" id="player-hp-num" aria-live="polite">— / 100 HP</div>
-          <div class="hp-bar" role="progressbar"
-               aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"
-               aria-label="Budget HP bar">
-            <div class="hp-bar-track">
-              <div class="hp-bar-fill hp-green" id="hp-bar-fill" style="width:100%"></div>
+          <div class="detail-row">
+            <div id="room-detail" class="room-detail">
+              <p class="text-muted">Select a room to see details.</p>
+            </div>
+            <div class="combat-wrap">
+              <h3>Combat Log</h3>
+              <div class="combat-log" id="combat-log"
+                aria-live="polite" aria-label="Combat log">
+                <p>No combat yet.</p>
+              </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <div class="hud-item">
-          <div class="hud-label">Budget</div>
-          <div class="hud-value amount" id="budget-remaining">—</div>
-        </div>
+      </div><!-- .col-main -->
 
-        <div class="hud-item">
-          <div class="hud-label">Run State</div>
-          <span class="run-state run-state-active" id="run-state" aria-live="polite">Active</span>
-        </div>
+      <!-- RIGHT / below-on-mobile: Transaction form -->
+      <aside class="col-form">
+        <section class="card section-form" aria-label="Log a transaction">
+          <h2>Log a Transaction</h2>
 
-      </div><!-- .hud-row -->
+          <form id="tx-form" novalidate>
+            <div class="form-grid">
 
-      <!-- Budget editor -->
-      <details class="budget-details">
-        <summary class="budget-summary">Edit monthly budget</summary>
-        <form id="budget-form" class="budget-form">
-          <div class="form-row">
-            <label>
-              <span class="form-field-label">Monthly Budget (whole Rp)</span>
-              <input type="number" name="total-budget" min="1" step="1"
-                placeholder="e.g. 7500000" class="budget-input">
-            </label>
-          </div>
-          <button type="submit" class="btn-sm btn-stone" style="margin-top:0.5rem">Set Budget</button>
-        </form>
-      </details>
-    </section>
+              <div class="form-row">
+                <label>
+                  <span class="form-field-label">Type</span>
+                  <select name="type" required aria-required="true">
+                    <option value="expense">Expense</option>
+                    <option value="income">Income</option>
+                  </select>
+                </label>
+              </div>
 
-    <!-- ═══ Dungeon Map ═══ -->
-    <section class="card dungeon-section" aria-label="Dungeon map">
-      <h2>Dungeon Map</h2>
+              <div class="form-row">
+                <label>
+                  <span class="form-field-label">Date</span>
+                  <input type="date" name="date" required aria-required="true">
+                </label>
+              </div>
 
-      <div id="dungeon-map" class="dungeon-map" role="list" aria-label="Dungeon rooms"></div>
+              <!-- Fix 2: out-of-month notice slot -->
+              <div id="date-notice" class="date-notice" hidden
+                   style="grid-column:1/-1"></div>
 
-      <div class="detail-row">
-        <div id="room-detail" class="room-detail">
-          <p class="text-muted">Select a room to see details.</p>
-        </div>
+              <div class="form-row">
+                <label>
+                  <span class="form-field-label">Amount (Rp, whole rupiah)</span>
+                  <input type="number" name="amount" required aria-required="true"
+                    min="1" step="1" placeholder="e.g. 50000">
+                </label>
+              </div>
 
-        <div class="combat-wrap">
-          <h3>Combat Log</h3>
-          <div class="combat-log" id="combat-log" aria-live="polite" aria-label="Combat log">
-            <p>No combat yet.</p>
-          </div>
-        </div>
-      </div>
-    </section>
+              <div class="form-row">
+                <label>
+                  <span class="form-field-label">Category</span>
+                  <select name="category" required aria-required="true">
+                    <optgroup label="Expenses">
+                      <option value="Expenses:Food">Food</option>
+                      <option value="Expenses:Transport">Transport</option>
+                      <option value="Expenses:Rent">Rent</option>
+                      <option value="Expenses:Utilities">Utilities</option>
+                      <option value="Expenses:Shopping">Shopping</option>
+                      <option value="Expenses:Entertainment">Entertainment</option>
+                      <option value="Expenses:Health">Health</option>
+                      <option value="Expenses:Subscriptions">Subscriptions</option>
+                      <option value="Expenses:Other">Other</option>
+                    </optgroup>
+                    <optgroup label="Income">
+                      <option value="Income:Salary">Salary</option>
+                      <option value="Income:Freelance">Freelance</option>
+                      <option value="Income:Other">Other Income</option>
+                    </optgroup>
+                  </select>
+                </label>
+              </div>
 
-    <!-- ═══ Trial Balance ═══ -->
+              <div class="form-row">
+                <label>
+                  <span class="form-field-label">Memo</span>
+                  <input type="text" name="memo" required aria-required="true"
+                    placeholder="e.g. Groceries at Indomaret">
+                </label>
+              </div>
+
+              <div class="form-row">
+                <label>
+                  <span class="form-field-label">Asset Account</span>
+                  <select name="account" required aria-required="true">
+                    <option value="Assets:Cash">Cash</option>
+                    <option value="Assets:Bank">Bank</option>
+                  </select>
+                </label>
+              </div>
+
+            </div><!-- .form-grid -->
+
+            <div class="advanced-wrap">
+              <button type="button" id="show-advanced" class="btn-sm btn-stone">
+                Show Advanced
+              </button>
+              <div id="advanced-panel" style="display:none;margin-top:0.75rem">
+                <div id="advanced-preview" class="advanced-preview">
+                  Fill in the form above to preview the posting.
+                </div>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn-primary">Post Transaction</button>
+            </div>
+
+            <div class="form-error" id="transaction-error" role="alert"></div>
+          </form>
+        </section>
+      </aside><!-- .col-form -->
+
+    </div><!-- .main-layout -->
+
+    <!-- Trial balance and footer sit below both columns -->
     <section class="card dungeon-section" aria-label="Trial balance">
       <h2>Ledger – Trial Balance</h2>
       <p class="text-muted section-note">
@@ -219,7 +232,6 @@
       </div>
     </section>
 
-    <!-- ═══ Footer Actions ═══ -->
     <section class="card footer-actions" aria-label="Data actions">
       <h2>Actions</h2>
       <div class="action-row">

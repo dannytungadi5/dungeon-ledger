@@ -91,7 +91,7 @@ export function toCsv(ledger) {
     }
   }
   
-  return lines.join('\n');
+  return lines.join('\n') + '\n';
 }
 
 /**

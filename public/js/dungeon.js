@@ -42,60 +42,70 @@ export const CATEGORY_MONSTERS = {
   'food': {
     id: 'slime',
     name: 'Slime',
+    shortName: 'Slime',
     glyph: 's',
-    hpPerUnit: 1.0  // Weak enemy
+    hpPerUnit: 1.0
   },
   'transport': {
     id: 'bat',
     name: 'Bat',
+    shortName: 'Bat',
     glyph: 'b',
     hpPerUnit: 1.2
   },
   'rent': {
     id: 'rent_golem',
     name: 'Rent Golem',
+    shortName: 'Golem',
     glyph: 'G',
-    hpPerUnit: 3.0  // Boss-class
+    hpPerUnit: 3.0
   },
   'utilities': {
     id: 'wisp',
     name: 'Wisp',
+    shortName: 'Wisp',
     glyph: 'w',
     hpPerUnit: 0.8
   },
   'shopping': {
     id: 'goblin_thief',
     name: 'Goblin Thief',
+    shortName: 'Goblin',
     glyph: 'g',
     hpPerUnit: 1.5
   },
   'entertainment': {
     id: 'mimic',
     name: 'Mimic',
+    shortName: 'Mimic',
     glyph: 'M',
-    hpPerUnit: 2.0  // Dangerous
+    hpPerUnit: 2.0
   },
   'health': {
     id: 'wraith',
     name: 'Wraith',
+    shortName: 'Wraith',
     glyph: 'W',
     hpPerUnit: 1.8
   },
   'healthcare': {
     id: 'wraith',
     name: 'Wraith',
+    shortName: 'Wraith',
     glyph: 'W',
     hpPerUnit: 1.8
   },
   'subscriptions': {
     id: 'lich',
     name: 'Lich',
+    shortName: 'Lich',
     glyph: 'L',
-    hpPerUnit: 2.5  // Respawns monthly
+    hpPerUnit: 2.5
   },
   'other': {
     id: 'skeleton',
     name: 'Skeleton',
+    shortName: 'Skeleton',
     glyph: 'k',
     hpPerUnit: 1.0
   }

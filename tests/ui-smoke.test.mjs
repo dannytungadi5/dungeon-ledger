@@ -82,6 +82,12 @@ export default async function uiSmokeTests() {
     }
   });
 
+  runTest('art.titleMark is an SVG string', () => {
+    if (!art.titleMark || !art.titleMark.includes('<svg')) {
+      throw new Error('art.titleMark is not an SVG string');
+    }
+  });
+
   runTest('art.torch is an SVG string', () => {
     if (!art.torch || !art.torch.includes('<svg')) {
       throw new Error('art.torch is not an SVG string');
@@ -218,6 +224,15 @@ export default async function uiSmokeTests() {
     const demo = await import('../public/js/demo.js');
     if (typeof demo.buildDemoState !== 'function') throw new Error('buildDemoState not exported');
     if (typeof demo.buildDoomedDemo !== 'function') throw new Error('buildDoomedDemo not exported');
+  });
+
+  await runAsyncTest('dateutil.js imports in Node and exports expected functions', async () => {
+    const du = await import('../public/js/dateutil.js');
+    for (const fn of ['lastDayOf', 'defaultDateForMonth', 'monthOf',
+                       'formatMonthLabel', 'todayDate', 'todayMonth']) {
+      if (typeof du[fn] !== 'function')
+        throw new Error(`dateutil.js missing export: ${fn}`);
+    }
   });
 
   console.log('\n--- Demo Integration Tests ---');

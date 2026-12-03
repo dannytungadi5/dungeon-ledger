@@ -419,5 +419,67 @@ export default async function csvTests() {
     50
   );
   
+  console.log('\n--- CSV trailing newline + wc-l semantics ---');
+
+  runTest('toCsv ends with a single trailing newline', () => {
+    const ledger = createTestLedger();
+    const csv = toCsv(ledger);
+    if (!csv.endsWith('\n')) throw new Error('CSV does not end with \\n');
+    if (csv.endsWith('\n\n')) throw new Error('CSV ends with double \\n');
+  });
+
+  runTest('toCsv: line count equals 1 header + all postings', () => {
+    const ledger = createTestLedger();
+    const csv = toCsv(ledger);
+    // "wc -l" counts newlines; trailing \n gives one empty split at end
+    const lines = csv.split('\n');
+    // Last element is '' due to trailing newline — drop it
+    const nonEmpty = lines.filter(l => l.length > 0);
+    // 1 header + 2 postings from income tx + 2 postings from expense tx = 5
+    const totalPostings = ledger.transactions.reduce(
+      (sum, tx) => sum + tx.postings.length, 0
+    );
+    if (nonEmpty.length !== 1 + totalPostings) {
+      throw new Error(
+        `Expected ${1 + totalPostings} non-empty lines, got ${nonEmpty.length}`
+      );
+    }
+  });
+
+  runTest('toCsv demo ledger: signed amounts sum to exactly 0', async () => {
+    const { buildDemoState } = await import('../public/js/demo.js');
+    const { ledger } = buildDemoState();
+    const csv = toCsv(ledger);
+    const lines = csv.split('\n').filter(l => l.length > 0).slice(1); // skip header
+    let sum = 0;
+    for (const line of lines) {
+      // Amount is always the last comma-separated field
+      const parts = line.split(',');
+      const amtStr = parts[parts.length - 1].trim();
+      const cents = Math.round(parseFloat(amtStr) * 100);
+      if (isNaN(cents)) throw new Error(`Non-numeric amount in line: ${line}`);
+      sum += cents;
+    }
+    if (sum !== 0) throw new Error(`Amount sum is ${sum}, expected 0`);
+  });
+
+  runTest('parseCsv ignores a final empty line (trailing newline round-trip)', () => {
+    const ledger = createTestLedger();
+    const csv = toCsv(ledger); // now ends with \n
+    const result = parseCsv(csv);
+    if (!result.ok) throw new Error(`parseCsv failed: ${result.errors.join(', ')}`);
+    const totalPostings = ledger.transactions.reduce(
+      (sum, tx) => sum + tx.postings.length, 0
+    );
+    const parsedPostings = result.transactions.reduce(
+      (sum, tx) => sum + tx.postings.length, 0
+    );
+    if (parsedPostings !== totalPostings) {
+      throw new Error(
+        `Expected ${totalPostings} postings after round-trip, got ${parsedPostings}`
+      );
+    }
+  });
+
   return { passed, failed, propertyChecks };
 }

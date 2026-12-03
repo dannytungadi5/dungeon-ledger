@@ -1,8 +1,7 @@
 /**
- * App - Application state and event coordination
- * Wires DOM events, calls ledger helpers, renders via render.js
- * The ledger is the source of truth; this module only reads from it
- * and mutates it only through postTransaction/expense/income.
+ * App – Application state and event coordination.
+ * The ledger is the source of truth; mutations flow only through
+ * postTransaction / expense / income helpers.
  */
 
 import {
@@ -21,55 +20,46 @@ import { buildRun, describeRoom } from './dungeon.js';
 import { loadState, saveState, exportState, importState } from './storage.js';
 import { toCsv } from './csv.js';
 import { buildDemoState, buildDoomedDemo } from './demo.js';
+import {
+  todayDate,
+  defaultDateForMonth,
+  monthOf,
+  formatMonthLabel,
+} from './dateutil.js';
 
 // ─── Application State ───────────────────────────────────────────────────────
 
 let state = {
-  ledger: createLedger(),
-  settings: { currency: 'Rp', peacefulMode: false, difficulty: 'normal' },
-  month: currentMonth(),
+  ledger:          createLedger(),
+  settings:        { currency: 'Rp', peacefulMode: false, difficulty: 'normal' },
+  month:           todayDate().slice(0, 7),
   currentRoomIndex: 0,
-  run: null,
-  isDemo: false,
-  // Track the previous run state so we only auto-open the modal once,
-  // right when the user's own action flips it to victory/dead.
-  _prevRunState: null,
+  run:             null,
+  isDemo:          false,
+  _prevRunState:   null,   // detect user-triggered terminal state
 };
-
-function currentMonth() {
-  return new Date().toISOString().slice(0, 7);
-}
 
 // ─── Persistence ─────────────────────────────────────────────────────────────
 
-function persist() {
-  saveState(state.ledger, state.settings);
-}
+function persist() { saveState(state.ledger, state.settings); }
 
 // ─── Run Build ────────────────────────────────────────────────────────────────
 
 function rebuildRun() {
-  const monthEnded = isMonthEnded(state.month);
   state.run = buildRun(state.ledger, state.month, {
-    seed: state.month,
-    mode: state.settings.peacefulMode ? 'peaceful' : 'normal',
-    difficulty: state.settings.difficulty,
-    monthEnded,
+    seed:        state.month,
+    mode:        state.settings.peacefulMode ? 'peaceful' : 'normal',
+    difficulty:  state.settings.difficulty,
+    monthEnded:  state.month < todayDate().slice(0, 7),
   });
-}
-
-function isMonthEnded(month) {
-  return month < currentMonth();
 }
 
 // ─── Money ───────────────────────────────────────────────────────────────────
 
-/** Whole-rupiah display: "Rp 9.700.000" */
 function fmt(cents) {
   return formatCurrencyWhole(cents, state.settings.currency);
 }
 
-/** Full-precision display for the advanced accounting table */
 function fmtExact(cents) {
   const abs = Math.abs(cents);
   const major = Math.floor(abs / 100);
@@ -96,23 +86,23 @@ function renderHUD() {
   const run = state.run;
   if (!run) return;
 
-  const hp   = run.playerHp;          // 0-100
-  const spent   = run.report.spent;
-  const budget  = run.report.budget;
-  const remaining = budget - spent;
+  const hp        = run.playerHp;
+  const budget    = run.report.budget;
+  const remaining = budget - run.report.spent;
 
-  // ── HP number ──
+  // HP number
   const hpNumEl = document.getElementById('player-hp-num');
   if (hpNumEl) hpNumEl.textContent = `${hp} / 100 HP`;
 
-  // ── HP bar ──
+  // HP bar — color driven by bands, never preset green
   const hpBarEl = document.getElementById('hp-bar-fill');
   if (hpBarEl) {
     hpBarEl.style.width = `${hp}%`;
-    hpBarEl.className = 'hp-bar-fill ' + (hp > 50 ? 'hp-green' : hp > 25 ? 'hp-amber' : 'hp-red');
+    hpBarEl.className = 'hp-bar-fill ' +
+      (hp > 50 ? 'hp-green' : hp > 25 ? 'hp-amber' : 'hp-red');
   }
 
-  // ── Budget line ──
+  // Budget line
   const budgetEl = document.getElementById('budget-remaining');
   if (budgetEl) {
     budgetEl.textContent = budget > 0
@@ -120,7 +110,7 @@ function renderHUD() {
       : 'No budget set for this month';
   }
 
-  // ── Run state chip ──
+  // Run-state chip
   const stateEl = document.getElementById('run-state');
   if (stateEl) {
     const labels = { active: 'Active', alive: 'Active', victory: 'Victory!', dead: 'Dead' };
@@ -128,7 +118,6 @@ function renderHUD() {
     stateEl.className = `run-state run-state-${run.state === 'alive' ? 'active' : run.state}`;
   }
 
-  // ── Run-state banner inside HUD ──
   renderRunBanner();
 }
 
@@ -174,38 +163,39 @@ function renderMap() {
 
   state.run.rooms.forEach((room, i) => {
     const btn = document.createElement('button');
-    const isCurrent = i === state.currentRoomIndex;
-    const classes = [
+    btn.className = [
       'room',
       `room-${room.type}`,
-      isCurrent ? 'room-current' : '',
+      i === state.currentRoomIndex ? 'room-current' : '',
       room.cleared ? 'room-cleared' : '',
     ].filter(Boolean).join(' ');
-    btn.className = classes;
     btn.setAttribute('aria-label',
       `Room ${i + 1}: ${room.transaction.memo}${room.monster ? ` — ${room.monster.name}` : ''}`);
 
     const svgStr = _art ? _roomIconSync(room) : '';
 
-    // Monster mini-bar
-    let monsterChunk = '';
+    // Use shortName for compact room cards on mobile
+    let metaChunk = '';
     if (room.monster) {
       const pct = Math.round((room.monster.hp / room.monster.maxHp) * 100);
-      const amtStr = fmt(room.monster.amount);
-      monsterChunk = `
-        <div class="room-monster-name">${room.monster.name}</div>
-        <div class="room-monster-amt">${amtStr}</div>
-        <div class="room-mini-bar"><div class="room-mini-bar-fill" style="width:${pct}%"></div></div>`;
+      const displayName = room.monster.shortName || room.monster.name;
+      metaChunk = `
+        <div class="room-monster-name">${displayName}</div>
+        <div class="room-monster-amt">${fmt(room.monster.amount)}</div>
+        <div class="room-mini-bar">
+          <div class="room-mini-bar-fill" style="width:${pct}%"></div>
+        </div>`;
     } else if (room.type === 'treasure') {
       const amt = room.treasure ? fmt(room.treasure.amount) : '';
-      monsterChunk = `<div class="room-monster-name">Income</div><div class="room-monster-amt">${amt}</div>`;
+      metaChunk = `<div class="room-monster-name">Income</div>
+                   <div class="room-monster-amt">${amt}</div>`;
     } else {
-      monsterChunk = `<div class="room-monster-name">Transfer</div>`;
+      metaChunk = `<div class="room-monster-name">Transfer</div>`;
     }
 
     btn.innerHTML = `
       <div class="room-icon">${svgStr}</div>
-      <div class="room-meta">${monsterChunk}</div>
+      <div class="room-meta">${metaChunk}</div>
       <div class="room-index">${i + 1}</div>`;
 
     btn.addEventListener('click', () => selectRoom(i));
@@ -213,7 +203,6 @@ function renderMap() {
       if (e.key === 'ArrowRight') selectRoom(Math.min(i + 1, state.run.rooms.length - 1));
       if (e.key === 'ArrowLeft')  selectRoom(Math.max(i - 1, 0));
     });
-
     container.appendChild(btn);
   });
 }
@@ -235,7 +224,6 @@ function renderRoomDetail(room) {
     panel.innerHTML = '<p class="text-muted">Select a room to see details.</p>';
     return;
   }
-
   const desc = describeRoom(room);
   const tx   = room.transaction;
 
@@ -275,10 +263,10 @@ function renderRoomDetail(room) {
     </table>`;
 }
 
-function selectRoom(index) {
-  state.currentRoomIndex = index;
+function selectRoom(i) {
+  state.currentRoomIndex = i;
   renderMap();
-  renderRoomDetail(state.run ? state.run.rooms[index] : null);
+  renderRoomDetail(state.run ? state.run.rooms[i] : null);
 }
 
 function renderCombatLog() {
@@ -286,19 +274,15 @@ function renderCombatLog() {
   if (!el || !state.run) return;
   el.innerHTML = state.run.combatLog.length === 0
     ? '<p>No combat yet.</p>'
-    : state.run.combatLog.map(line => `<p>${line}</p>`).join('');
+    : state.run.combatLog.map(l => `<p>${l}</p>`).join('');
 }
 
 function renderTrialBalance() {
   const container = document.getElementById('trial-balance-body');
   if (!container) return;
   const accounts = listAccounts(state.ledger);
-  const all = [
-    ...accounts.assets,
-    ...accounts.expenses,
-    ...accounts.income,
-    ...accounts.liabilities,
-  ];
+  const all = [...accounts.assets, ...accounts.expenses,
+               ...accounts.income, ...accounts.liabilities];
   if (all.length === 0) {
     container.innerHTML =
       '<tr><td colspan="2" class="text-muted">No transactions yet.</td></tr>';
@@ -317,17 +301,11 @@ let _lastFocusedEl = null;
 function openModal(id) {
   const el = document.getElementById(id);
   if (!el) return;
-
-  // Populate report
   if (id === 'victory-screen') renderVictoryReport();
   if (id === 'death-screen')   renderDeathReport();
-
   _lastFocusedEl = document.activeElement;
   el.hidden = false;
-
-  // Trap focus on first button
-  const first = el.querySelector('button');
-  first?.focus();
+  el.querySelector('button')?.focus();
 }
 
 function closeModal(id) {
@@ -344,21 +322,21 @@ function renderVictoryReport() {
   if (!el) return;
   const lines = Object.entries(r.monstersByType)
     .map(([t, c]) => `<li>${t}: ${c}</li>`).join('');
-  const totalRooms = r.totalRooms;
-  // All rooms are "cleared" on a completed run
-  const clearedRooms = isMonthEnded(state.month) ? totalRooms : r.roomsCleared;
+  const clearedRooms = state.month < todayDate().slice(0, 7)
+    ? r.totalRooms : r.roomsCleared;
   el.innerHTML = `
     <dl>
       <dt>Budget</dt><dd>${fmt(r.budget)}</dd>
       <dt>Spent</dt><dd>${fmt(r.spent)}</dd>
       <dt>Saved</dt><dd>${fmt(r.saved)}</dd>
-      <dt>Rooms</dt><dd>${clearedRooms} / ${totalRooms}</dd>
+      <dt>Rooms</dt><dd>${clearedRooms} / ${r.totalRooms}</dd>
     </dl>
     <h4 style="margin-top:1rem">Monsters slain</h4>
     <ul>${lines || '<li>None</li>'}</ul>`;
   const summary = document.getElementById('victory-summary');
   if (summary)
-    summary.textContent = `You survived ${state.month} with ${fmt(r.saved)} to spare.`;
+    summary.textContent =
+      `You survived ${state.month} with ${fmt(r.saved)} to spare.`;
 }
 
 function renderDeathReport() {
@@ -373,15 +351,11 @@ function renderDeathReport() {
       <dt>Overspent by</dt><dd class="danger">${fmt(Math.abs(r.saved))}</dd>
     </dl>`;
   const summary = document.getElementById('death-summary');
-  if (summary)
-    summary.textContent = `The dungeon has claimed you in ${state.month}.`;
+  if (summary) summary.textContent = `The dungeon has claimed you in ${state.month}.`;
 }
 
 // ─── Full render cycle ────────────────────────────────────────────────────────
 
-/**
- * @param {boolean} [triggeredByUser] - true when called from a user form action
- */
 function renderAll(triggeredByUser = false) {
   const prevState = state._prevRunState;
   rebuildRun();
@@ -394,7 +368,7 @@ function renderAll(triggeredByUser = false) {
   renderCombatLog();
   renderTrialBalance();
 
-  // Auto-open modal ONLY when the user's own action just flipped the run to terminal
+  // Auto-open only when the user's action just flipped the run terminal
   if (triggeredByUser && newState !== prevState) {
     if (newState === 'victory') openModal('victory-screen');
     if (newState === 'dead')    openModal('death-screen');
@@ -408,13 +382,20 @@ function shakeScreen() {
   setTimeout(() => document.body.classList.remove('screen-shake'), 400);
 }
 
-// ─── Form ────────────────────────────────────────────────────────────────────
+// ─── Form ─────────────────────────────────────────────────────────────────────
+
+/** Set the date input to the smart default for the current selected month. */
+function resetFormDate() {
+  const dateInput = document.querySelector('[name=date]');
+  if (dateInput) dateInput.value = defaultDateForMonth(state.month);
+}
 
 function setupTransactionForm() {
-  const form       = document.getElementById('tx-form');
-  const errorEl    = document.getElementById('transaction-error');
-  const advToggle  = document.getElementById('show-advanced');
-  const advPanel   = document.getElementById('advanced-panel');
+  const form      = document.getElementById('tx-form');
+  const errorEl   = document.getElementById('transaction-error');
+  const advToggle = document.getElementById('show-advanced');
+  const advPanel  = document.getElementById('advanced-panel');
+  const dateNotice = document.getElementById('date-notice');
 
   advToggle?.addEventListener('click', () => {
     const open = advPanel.style.display !== 'none';
@@ -423,13 +404,15 @@ function setupTransactionForm() {
     if (!open) renderAdvancedPreview();
   });
 
-  form?.addEventListener('input', () => {
+  form?.addEventListener('input', e => {
     if (advPanel?.style.display !== 'none') renderAdvancedPreview();
+    // Show out-of-month notice when date changes
+    if (e.target.name === 'date') updateDateNotice();
   });
 
   form?.addEventListener('submit', e => {
     e.preventDefault();
-    errorEl.textContent  = '';
+    errorEl.textContent   = '';
     errorEl.style.display = 'none';
 
     const data       = new FormData(form);
@@ -449,10 +432,12 @@ function setupTransactionForm() {
     let result;
 
     if (type === 'expense') {
-      result = expense(state.ledger, { date: dateVal, memo, category, amount: amountCents, from: account });
+      result = expense(state.ledger,
+        { date: dateVal, memo, category, amount: amountCents, from: account });
     } else {
       const incomeCat = category.startsWith('Income:') ? category : `Income:${category}`;
-      result = income(state.ledger, { date: dateVal, memo, category: incomeCat, amount: amountCents, to: account });
+      result = income(state.ledger,
+        { date: dateVal, memo, category: incomeCat, amount: amountCents, to: account });
     }
 
     if (!result.ok) {
@@ -465,10 +450,46 @@ function setupTransactionForm() {
     state.isDemo = false;
     document.getElementById('demo-banner')?.classList.add('hidden');
     persist();
-    renderAll(/* triggeredByUser */ true);
+    renderAll(true);
     form.reset();
-    const dateInput = form.querySelector('[name=date]');
-    if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
+    resetFormDate();
+    if (dateNotice) dateNotice.hidden = true;
+  });
+}
+
+/** Show or hide the out-of-month notice based on the current date input value. */
+function updateDateNotice() {
+  const dateNotice = document.getElementById('date-notice');
+  const dateInput  = document.querySelector('[name=date]');
+  if (!dateNotice || !dateInput) return;
+
+  const dateVal = dateInput.value;
+  if (!dateVal) { dateNotice.hidden = true; return; }
+
+  const dateMon = monthOf(dateVal);
+  if (dateMon === state.month) {
+    dateNotice.hidden = true;
+    return;
+  }
+
+  const dateLabel = formatMonthLabel(dateMon);
+  const selLabel  = formatMonthLabel(state.month);
+  dateNotice.hidden = false;
+  dateNotice.innerHTML = `
+    This date is in <strong>${dateLabel}</strong>.
+    It will not affect the <strong>${selLabel}</strong> run.
+    <button type="button" class="btn-sm btn-stone" id="btn-switch-month">
+      Switch to ${dateLabel}
+    </button>`;
+
+  document.getElementById('btn-switch-month')?.addEventListener('click', () => {
+    state.month = dateMon;
+    state.currentRoomIndex = 0;
+    state._prevRunState = null;
+    const ms = document.getElementById('month-select');
+    if (ms) ms.value = dateMon;
+    dateNotice.hidden = true;
+    renderAll();
   });
 }
 
@@ -486,19 +507,14 @@ function renderAdvancedPreview() {
   const account     = data.get('account') || '—';
   const amountCents = amountRp * 100;
 
-  let postings;
-  if (type === 'expense') {
-    postings = [
-      { account: category, amount:  amountCents, side: 'DR' },
-      { account,           amount: -amountCents, side: 'CR' },
-    ];
-  } else {
-    const incomeCat = category.startsWith('Income:') ? category : `Income:${category}`;
-    postings = [
-      { account,              amount:  amountCents, side: 'DR' },
-      { account: incomeCat,   amount: -amountCents, side: 'CR' },
-    ];
-  }
+  const postings = type === 'expense'
+    ? [{ account: category, amount:  amountCents, side: 'DR' },
+       { account,           amount: -amountCents, side: 'CR' }]
+    : (() => {
+        const ic = category.startsWith('Income:') ? category : `Income:${category}`;
+        return [{ account,  amount:  amountCents, side: 'DR' },
+                { account: ic, amount: -amountCents, side: 'CR' }];
+      })();
 
   preview.innerHTML = `
     <h4>Transaction preview</h4>
@@ -507,7 +523,8 @@ function renderAdvancedPreview() {
       <thead><tr><th></th><th>Account</th><th>Amount</th></tr></thead>
       <tbody>
         ${postings.map(p =>
-          `<tr><td>${p.side}</td><td>${p.account}</td><td class="amount">${fmtExact(p.amount)}</td></tr>`
+          `<tr><td>${p.side}</td><td>${p.account}</td>
+               <td class="amount">${fmtExact(p.amount)}</td></tr>`
         ).join('')}
       </tbody>
     </table>`;
@@ -528,6 +545,8 @@ function setupMonthControls() {
       state.month = monthSel.value;
       state.currentRoomIndex = 0;
       state._prevRunState = null;
+      resetFormDate();
+      updateDateNotice();
       renderAll();
     });
   }
@@ -551,37 +570,41 @@ function setupMonthControls() {
 function setupFooterActions() {
   document.getElementById('btn-load-demo')?.addEventListener('click', () => {
     const { ledger, settings, month } = buildDemoState();
-    state.ledger = ledger; state.settings = settings;
-    state.month = month; state.isDemo = true;
-    state.currentRoomIndex = 0; state._prevRunState = null;
+    Object.assign(state, { ledger, settings, month, isDemo: true,
+      currentRoomIndex: 0, _prevRunState: null });
     document.getElementById('demo-banner')?.classList.remove('hidden');
     const ms = document.getElementById('month-select');
     if (ms) ms.value = month;
+    resetFormDate();
     persist(); renderAll();
   });
 
   document.getElementById('btn-load-doomed')?.addEventListener('click', () => {
     const { ledger, settings, month } = buildDoomedDemo();
-    state.ledger = ledger; state.settings = settings;
-    state.month = month; state.isDemo = true;
-    state.currentRoomIndex = 0; state._prevRunState = null;
+    Object.assign(state, { ledger, settings, month, isDemo: true,
+      currentRoomIndex: 0, _prevRunState: null });
     document.getElementById('demo-banner')?.classList.remove('hidden');
     const ms = document.getElementById('month-select');
     if (ms) ms.value = month;
+    resetFormDate();
     persist(); renderAll();
   });
 
   document.getElementById('btn-reset')?.addEventListener('click', () => {
     if (!confirm('Reset all data? This cannot be undone.')) return;
-    state.ledger = createLedger();
-    state.month  = currentMonth();
-    state.currentRoomIndex = 0; state.isDemo = false; state._prevRunState = null;
+    Object.assign(state, {
+      ledger: createLedger(),
+      month:  todayDate().slice(0, 7),
+      currentRoomIndex: 0, isDemo: false, _prevRunState: null,
+    });
     document.getElementById('demo-banner')?.classList.add('hidden');
+    resetFormDate();
     persist(); renderAll();
   });
 
   document.getElementById('btn-export-csv')?.addEventListener('click', () => {
-    downloadFile(toCsv(state.ledger), `dungeon-ledger-${state.month}.csv`, 'text/csv');
+    downloadFile(toCsv(state.ledger),
+      `dungeon-ledger-${state.month}.csv`, 'text/csv');
   });
 
   document.getElementById('btn-export-json')?.addEventListener('click', () => {
@@ -596,8 +619,8 @@ function setupFooterActions() {
       if (!input.files?.length) return;
       const result = importState(await input.files[0].text());
       if (!result.ok) { alert(`Import failed: ${result.error}`); return; }
-      state.ledger = result.ledger; state.settings = result.settings;
-      state.isDemo = false; state._prevRunState = null;
+      Object.assign(state, { ledger: result.ledger, settings: result.settings,
+        isDemo: false, _prevRunState: null });
       document.getElementById('demo-banner')?.classList.add('hidden');
       persist(); renderAll();
     });
@@ -614,10 +637,9 @@ function setupFooterActions() {
   });
 }
 
-// ─── End-Screen Button Wiring ────────────────────────────────────────────────
+// ─── End-Screen Button Wiring ─────────────────────────────────────────────────
 
 function setupEndScreens() {
-  // Esc closes any open modal
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     ['victory-screen', 'death-screen'].forEach(id => {
@@ -631,12 +653,9 @@ function setupEndScreens() {
     const lines = Object.entries(r.monstersByType)
       .map(([t, c]) => `  ${t}: ${c}`).join('\n');
     const text =
-      `DUNGEON LEDGER – Run Report\n` +
-      `Month:   ${state.month}\n` +
-      `Budget:  ${fmt(r.budget)}\n` +
-      `Spent:   ${fmt(r.spent)}\n` +
-      `Saved:   ${fmt(r.saved)}\n` +
-      `Rooms:   ${r.roomsCleared}/${r.totalRooms}\n` +
+      `DUNGEON LEDGER – Run Report\nMonth:  ${state.month}\n` +
+      `Budget: ${fmt(r.budget)}\nSpent:  ${fmt(r.spent)}\n` +
+      `Saved:  ${fmt(r.saved)}\nRooms:  ${r.roomsCleared}/${r.totalRooms}\n` +
       `Monsters:\n${lines || '  None'}`;
     navigator.clipboard?.writeText(text).catch(() => prompt('Copy report:', text));
   });
@@ -671,9 +690,9 @@ function downloadFile(content, filename, type) {
 async function init() {
   _art = await import('./ui/art.js');
 
-  // Inject SVG title mark (replaces the placeholder span)
-  const titleMark = document.getElementById('title-mark');
-  if (titleMark && _art.hero) titleMark.innerHTML = _art.hero;
+  // Inject SVG title mark (fix 5: ledger+sword, ~40px)
+  const titleMarkEl = document.getElementById('title-mark');
+  if (titleMarkEl && _art.titleMark) titleMarkEl.innerHTML = _art.titleMark;
 
   // Inject end-screen icons
   const victoryIconEl = document.getElementById('victory-icon');
@@ -681,7 +700,7 @@ async function init() {
   const deathIconEl = document.getElementById('death-icon');
   if (deathIconEl && _art.deathIcon) deathIconEl.innerHTML = _art.deathIcon;
 
-  // Restore from storage or load demo
+  // Restore from storage or load victory demo on first visit
   const stored = loadState();
   if (stored) {
     state.ledger   = stored.ledger;
@@ -690,8 +709,7 @@ async function init() {
     document.getElementById('demo-banner')?.classList.add('hidden');
   } else {
     const { ledger, settings, month } = buildDemoState();
-    state.ledger = ledger; state.settings = settings; state.month = month;
-    state.isDemo = true;
+    Object.assign(state, { ledger, settings, month, isDemo: true });
     document.getElementById('demo-banner')?.classList.remove('hidden');
     const ms = document.getElementById('month-select');
     if (ms) ms.value = month;
@@ -700,18 +718,16 @@ async function init() {
   const toggle = document.getElementById('peaceful-toggle');
   if (toggle) toggle.checked = state.settings.peacefulMode;
 
-  const dateInput = document.querySelector('[name=date]');
-  if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
-
+  resetFormDate();
   setupTransactionForm();
   setupMonthControls();
   setupFooterActions();
   setupEndScreens();
 
-  // Record the initial state so we don't auto-open the modal on first load
+  // Record initial run state before first render so we don't auto-open modal on load
   rebuildRun();
   state._prevRunState = state.run?.state ?? null;
-  renderAll(/* triggeredByUser */ false);
+  renderAll(false);
 }
 
 if (typeof document !== 'undefined') {
