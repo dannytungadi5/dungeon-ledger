@@ -1,0 +1,39 @@
+$ node tests/run.mjs
+  ... 148 suites of property-based checks (fast-check) ...
+Total passed: 148
+Total failed: 0
+Property checks: 2550
+============================================================
+
+All tests passed
+
+$ echo '{"method":"tools/call","params":{"name":"validate_ledger","arguments":{"source":"demo"}}}' | node mcp/ledger-tools.js
+{
+  "source": "demo (2026-11)",
+  "ok": true,
+  "integrityChecks": 78,
+  "errors": [],
+  "trialBalance": 0,
+  "csvExport": {
+    "dataRows": 50,
+    "signedAmountSum": 0,
+    "endsWithTrailingNewline": true
+  }
+}
+
+$ find .kiro -type f | sort
+.kiro/hooks/test-on-save.json
+.kiro/hooks/test-on-task-complete.json
+.kiro/settings/mcp.json
+.kiro/specs/dungeon-run/design.md
+.kiro/specs/dungeon-run/requirements.md
+.kiro/specs/dungeon-run/tasks.md
+.kiro/specs/ledger-core/design.md
+.kiro/specs/ledger-core/requirements.md
+.kiro/specs/ledger-core/tasks.md
+.kiro/specs/persistence-export/design.md
+.kiro/specs/persistence-export/requirements.md
+.kiro/specs/persistence-export/tasks.md
+.kiro/steering/accounting-rules.md
+.kiro/steering/game-rules.md
+.kiro/steering/tech-rules.md
