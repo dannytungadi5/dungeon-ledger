@@ -1,0 +1,14 @@
+{
+  "name": "dungeon-ledger",
+  "version": "1.0.0",
+  "description": "A real double-entry ledger that happens to be a roguelike. Kiroween 2026, category Frankenstein.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node tests/run.mjs",
+    "serve": "python3 -m http.server 8899 --directory public"
+  },
+  "devDependencies": {
+    "fast-check": "^3.23.0"
+  }
+}

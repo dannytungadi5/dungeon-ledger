@@ -1,0 +1,7 @@
+{
+  "event": "agent.stop",
+  "condition": "true",
+  "action": "prompt",
+  "prompt": "Run `node tests/run.mjs` to verify all tests pass before finishing.",
+  "description": "Remind to run tests after task completion"
+}

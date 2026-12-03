@@ -1,0 +1,7 @@
+{
+  "event": "file.save",
+  "condition": "event.path.match(/public\\/js\\/(ledger|dungeon)\\.js$/)",
+  "action": "command",
+  "command": "cd /home/sandbox/work/dungeon-ledger && node tests/run.mjs",
+  "description": "Run tests when core logic modules are saved"
+}
