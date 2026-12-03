@@ -333,7 +333,7 @@ export function expense(ledger, { date, memo, category, amount, from }) {
   }
   
   if (typeof amount !== 'number' || !Number.isInteger(amount) || amount <= 0) {
-    return { ok: false, error: 'Amount must be a positive integer (cents)' };
+    return { ok: false, error: 'Amount must be a positive whole rupiah' };
   }
   
   const transaction = {
@@ -359,7 +359,7 @@ export function income(ledger, { date, memo, category, amount, to }) {
   }
   
   if (typeof amount !== 'number' || !Number.isInteger(amount) || amount <= 0) {
-    return { ok: false, error: 'Amount must be a positive integer (cents)' };
+    return { ok: false, error: 'Amount must be a positive whole rupiah' };
   }
   
   const transaction = {

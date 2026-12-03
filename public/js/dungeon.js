@@ -336,8 +336,19 @@ export function buildRun(ledger, month, options = {}) {
     }
   }
   
-  // Build combat log (placeholder for now)
+  // Build combat log from the derived run: monster spawns, treasure finds,
+  // and the final outcome. Deterministic - re-derived on every render.
+  const gold = cents => String(Math.round(cents / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const combatLog = [];
+  rooms.forEach((room, i) => {
+    if (room.type === 'monster' && room.monster) {
+      combatLog.push(`Room ${i + 1}: ${room.monster.name} appeared, demanding ${gold(room.monster.amount)} gold.`);
+    } else if (room.type === 'treasure' && room.treasure) {
+      combatLog.push(`Room ${i + 1}: you found ${gold(room.treasure.amount)} gold in a treasure chest.`);
+    }
+  });
+  if (state === 'victory') combatLog.push('The dungeon is conquered. Victory!');
+  else if (state === 'dead') combatLog.push('The budget broke. The dungeon claims another runner.');
   
   // Build run report
   const monstersByType = {};

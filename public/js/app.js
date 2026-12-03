@@ -99,6 +99,8 @@ function renderHUD() {
   if (hpBarEl) {
     const prevWidth = parseFloat(hpBarEl.style.width) || 0;
     hpBarEl.style.width = `${hp}%`;
+    const hpTrack = hpBarEl.closest('.hp-bar');
+    if (hpTrack) hpTrack.setAttribute('aria-valuenow', String(hp));
     hpBarEl.className = 'hp-bar-fill ' +
       (hp > 50 ? 'hp-green' : hp > 25 ? 'hp-amber' : 'hp-red');
     // Flash red when HP drops
@@ -164,7 +166,14 @@ function renderMap() {
 
   if (state.run.rooms.length === 0) {
     container.innerHTML =
-      '<p class="map-empty">No rooms yet — log a transaction to begin your run.</p>';
+      '<p class="map-empty">No rooms yet — log a transaction to begin your run, or explore a demo first.</p>';
+    const demoBtn = document.createElement('button');
+    demoBtn.type = 'button';
+    demoBtn.className = 'btn-sm btn-amber map-empty-demo';
+    demoBtn.textContent = 'Load Victory Demo';
+    demoBtn.addEventListener('click', () =>
+      document.getElementById('btn-load-demo')?.click());
+    container.appendChild(demoBtn);
     return;
   }
 
@@ -413,6 +422,8 @@ function setupTransactionForm() {
 
   form?.addEventListener('input', e => {
     if (advPanel?.style.display !== 'none') renderAdvancedPreview();
+    // Clear any stale validation error as soon as the user edits a field
+    if (errorEl) { errorEl.textContent = ''; errorEl.style.display = 'none'; }
     // Show out-of-month notice when date changes
     if (e.target.name === 'date') updateDateNotice();
   });
@@ -636,8 +647,22 @@ function setupFooterActions() {
 
   document.getElementById('peaceful-toggle')?.addEventListener('change', e => {
     state.settings.peacefulMode = e.target.checked;
+    const note = document.getElementById('peaceful-note');
+    if (note) note.hidden = !e.target.checked;
     persist(); renderAll();
   });
+
+  // "Ledger verified" explainer dialog
+  const verifyDialog = document.getElementById('verify-dialog');
+  document.getElementById('verify-info')?.addEventListener('click', () => {
+    const v = verifyLedger(state.ledger);
+    const countEl = document.getElementById('verify-dialog-count');
+    if (countEl) countEl.textContent =
+      `Right now that is ${v.checks} integrity checks over the current month's data - the number grows with your transactions.`;
+    verifyDialog?.showModal();
+  });
+  document.getElementById('verify-dialog-close')?.addEventListener('click', () =>
+    verifyDialog?.close());
 
   document.getElementById('dismiss-demo')?.addEventListener('click', () => {
     document.getElementById('demo-banner')?.classList.add('hidden');
@@ -724,6 +749,8 @@ async function init() {
 
   const toggle = document.getElementById('peaceful-toggle');
   if (toggle) toggle.checked = state.settings.peacefulMode;
+  const peacefulNote = document.getElementById('peaceful-note');
+  if (peacefulNote) peacefulNote.hidden = !state.settings.peacefulMode;
 
   resetFormDate();
   setupTransactionForm();

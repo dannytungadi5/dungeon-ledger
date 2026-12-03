@@ -808,3 +808,41 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
 
 /* ═══ Focus / keyboard ═══════════════════════════════════════════════════════ */
 :focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+
+/* ─── Round-2 polish: verify info, dialog, peaceful note, empty-state demo ── */
+.verify-info {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  border: 1px solid var(--gold-rule);
+  background: transparent;
+  color: var(--gold);
+  font-size: 0.75rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  align-self: center;
+}
+.verify-info:hover { background: var(--gold-faint); }
+
+.verify-dialog {
+  background: var(--stone-dark);
+  color: var(--bone);
+  border: 1px solid var(--stone-lite);
+  box-shadow: inset 0 0 0 1px var(--gold-rule);
+  border-radius: 0.5rem;
+  max-width: 32rem;
+  padding: 1.25rem 1.5rem;
+}
+.verify-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+.verify-dialog h2 { font-family: var(--font-fell); margin-top: 0; }
+.verify-dialog a { color: var(--gold); }
+
+.peaceful-note {
+  flex-basis: 100%;
+  margin: 0.25rem 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.map-empty-demo { margin-top: 0.5rem; }

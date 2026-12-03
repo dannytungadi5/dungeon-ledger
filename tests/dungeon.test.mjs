@@ -24,6 +24,8 @@ import {
   income
 } from '../public/js/ledger.js';
 
+import { buildDemoState } from '../public/js/demo.js';
+
 // Test results collector
 let passed = 0;
 let failed = 0;
@@ -417,6 +419,21 @@ export default async function dungeonTests() {
       amount: 100000,
       to: 'Assets:Cash'
     });
+
+  runTest('buildRun fills the combat log with spawn entries and outcome', () => {
+    const { ledger, month } = buildDemoState();
+    const run = buildRun(ledger, month, { monthEnded: true });
+    if (!Array.isArray(run.combatLog)) throw new Error('combatLog is not an array');
+    const monsterRooms = run.rooms.filter(r => r.monster).length;
+    if (monsterRooms === 0) throw new Error('demo run has no monster rooms');
+    if (run.combatLog.length === 0)
+      throw new Error('combatLog empty despite monster rooms');
+    const mentions = run.combatLog.filter(l => /appeared/.test(l)).length;
+    if (mentions !== monsterRooms)
+      throw new Error(`expected ${monsterRooms} spawn entries, got ${mentions}`);
+    if (run.state === 'victory' && !run.combatLog.some(l => /Victory/.test(l)))
+      throw new Error('victory outcome not logged');
+  });
     ledger = r2.ledger;
     
     const r3 = expense(ledger, {

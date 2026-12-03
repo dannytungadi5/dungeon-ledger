@@ -204,6 +204,35 @@ export default async function uiSmokeTests() {
 
   console.log('\n--- Render Module Node Import Tests ---');
 
+  await runAsyncTest('HP bar initial aria-valuenow is neutral (0), not 100', async () => {
+    const html = await readFile(join(root, 'public/index.html'), 'utf8');
+    if (html.includes('aria-valuenow="100"'))
+      throw new Error('index.html still hardcodes aria-valuenow="100"');
+    if (!html.includes('aria-valuenow="0"'))
+      throw new Error('initial aria-valuenow="0" missing');
+  });
+
+  await runAsyncTest('renderHUD syncs aria-valuenow from computed HP', async () => {
+    const app = await readFile(join(root, 'public/js/app.js'), 'utf8');
+    if (!app.includes("setAttribute('aria-valuenow'"))
+      throw new Error('app.js never updates aria-valuenow');
+  });
+
+  await runAsyncTest('amount validation speaks whole rupiah, not cents', async () => {
+    const ledger = await readFile(join(root, 'public/js/ledger.js'), 'utf8');
+    if (ledger.includes('positive integer (cents)'))
+      throw new Error('user-facing error still says (cents)');
+    if (!ledger.includes('positive whole rupiah'))
+      throw new Error('new whole-rupiah message missing');
+  });
+
+  await runAsyncTest('verify explainer dialog and peaceful note exist', async () => {
+    const html = await readFile(join(root, 'public/index.html'), 'utf8');
+    if (!html.includes('id="verify-dialog"')) throw new Error('verify dialog missing');
+    if (!html.includes('id="verify-info"')) throw new Error('verify info button missing');
+    if (!html.includes('id="peaceful-note"')) throw new Error('peaceful note missing');
+  });
+
   await runAsyncTest('render.js imports cleanly in Node (no DOM error)', async () => {
     // render.js uses `typeof document` guard so it should import without crashing
     const render = await import('../public/js/ui/render.js');
