@@ -566,6 +566,26 @@ export default async function ledgerTests() {
   );
   
   runPropertyTest(
+    'Property: trial balance is zero and ledger verifies after EVERY posted transaction',
+    fc.property(
+      fc.array(expenseTransactionArb, { minLength: 1, maxLength: 15 }),
+      (txs) => {
+        let ledger = createLedger();
+        for (const tx of txs) {
+          const r = expense(ledger, tx);
+          if (!r.ok) continue;
+          ledger = r.ledger;
+          if (trialBalance(ledger) !== 0) return false;
+          const v = verifyLedger(ledger);
+          if (!v.ok) return false;
+        }
+        return true;
+      }
+    ),
+    100
+  );
+
+  runPropertyTest(
     'Property: spendByCategory sums to totalSpend',
     fc.property(
       fc.array(expenseTransactionArb, { minLength: 1, maxLength: 20 }),

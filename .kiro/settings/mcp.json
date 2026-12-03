@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "ledger-tools": {
+      "command": "node",
+      "args": [
+        "mcp/ledger-tools.js"
+      ],
+      "autoApprove": [
+        "validate_ledger"
+      ]
+    }
+  }
+}

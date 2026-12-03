@@ -42,6 +42,20 @@ node tests/run.mjs
 
 Tests are property-based using fast-check, covering ledger validation, balance computation, and deterministic dungeon generation.
 
+## MCP Server
+
+`mcp/ledger-tools.js` is a dependency-free stdio MCP server exposing one tool:
+
+- `validate_ledger` — runs the same double-entry integrity checks the app runs in the browser (verifyLedger), plus trial-balance-zero and CSV export invariants (signed amounts sum to exactly 0, single trailing newline). Sources: `demo` (November victory run), `doomed` (permadeath run), or `custom` with a transactions array.
+
+Kiro wires it via `.kiro/settings/mcp.json`. Try it by hand:
+
+```bash
+echo '{"jsonrpc":"2.0","id":1,"method":"initialize"}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"validate_ledger","arguments":{"source":"demo"}}}' | node mcp/ledger-tools.js
+```
+
 ## Project Structure
 
 ```
