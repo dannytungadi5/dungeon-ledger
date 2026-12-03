@@ -42,7 +42,7 @@ environment, used spec-first: three steering docs (product, design, tech) and
 three feature specs (requirements → design → tasks) drove the implementation,
 agent hooks re-ran the test suite on save, and a local MCP server
 (`validate_ledger`) exposes the same integrity checks the browser badge runs.
-Correctness is enforced by property-based testing with fast-check: 148 tests,
+Correctness is enforced by property-based testing with fast-check: 151 tests,
 ~2,500 property checks per run, including "trial balance is zero and the
 ledger verifies after *every* posted transaction", "CSV export signed amounts
 sum to exactly 0", and a named regression test for the bug our review caught
@@ -91,7 +91,7 @@ to exactly 0. Round 2 verified the export live, byte for byte.
 A judge can verify everything we claim, live: the green "Ledger verified"
 badge re-checks the books on every change and explains itself; the MCP server
 validates the demo ledger end-to-end (78 integrity checks, trial balance 0,
-CSV sum exactly 0); the repo's test suite runs 148 tests in seconds. The game
+CSV sum exactly 0); the repo's test suite runs 151 tests in seconds. The game
 loop is complete — log, spawn, fight, die or win, export — and the permadeath
 doomed demo dies exactly when the books say it should. And the project already
 survived the workflow it advertises: AI-built, independently reviewed, bugs
