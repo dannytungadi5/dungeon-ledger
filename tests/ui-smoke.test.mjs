@@ -244,6 +244,13 @@ export default async function uiSmokeTests() {
     if (!app.includes("wantPrefix")) throw new Error('type/category prefix guard missing');
   });
 
+  await runAsyncTest('form re-syncs category after a successful post; budget editor rejects decimals', async () => {
+    const app = await readFile(join(root, 'public/js/app.js'), 'utf8');
+    if (!/form\.reset\(\);\s*syncCategoryToType\(\);/.test(app)) throw new Error('category not re-synced after form.reset()');
+    if (/parseInt\(data\.get\('total-budget'\)/.test(app)) throw new Error('budget editor still parseInts');
+    if (app.includes('Pick a ${type}')) throw new Error('grammar: Pick a expense');
+  });
+
   await runAsyncTest('verify explainer dialog and peaceful note exist', async () => {
     const html = await readFile(join(root, 'public/index.html'), 'utf8');
     if (!html.includes('id="verify-dialog"')) throw new Error('verify dialog missing');

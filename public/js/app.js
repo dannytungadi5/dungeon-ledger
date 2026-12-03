@@ -477,7 +477,7 @@ function setupTransactionForm() {
     const amountRp = Number(amountRaw);
     const wantPrefix = type === 'expense' ? 'Expenses:' : 'Income:';
     if (!category.startsWith(wantPrefix)) {
-      showError(errorEl, `Pick a ${type} category for this transaction.`);
+      showError(errorEl, `Pick ${type === 'income' ? 'an income' : 'an expense'} category for this transaction.`);
       return;
     }
 
@@ -505,6 +505,7 @@ function setupTransactionForm() {
     persist();
     renderAll(true);
     form.reset();
+    syncCategoryToType();
     resetFormDate();
     if (dateNotice) dateNotice.hidden = true;
   });
@@ -608,8 +609,15 @@ function setupMonthControls() {
   document.getElementById('budget-form')?.addEventListener('submit', e => {
     e.preventDefault();
     const data = new FormData(e.target);
-    const totalBudget = parseInt(data.get('total-budget'), 10) * 100;
-    if (isNaN(totalBudget) || totalBudget <= 0) return;
+    const budgetRaw = String(data.get('total-budget') ?? '').trim();
+    const budgetInput = e.target.querySelector('[name=total-budget]');
+    if (!/^[0-9]+$/.test(budgetRaw) || Number(budgetRaw) < 1) {
+      budgetInput.setCustomValidity('Budget must be a positive whole rupiah');
+      budgetInput.reportValidity();
+      budgetInput.addEventListener('input', () => budgetInput.setCustomValidity(''), { once: true });
+      return;
+    }
+    const totalBudget = Number(budgetRaw) * 100;
     const result = setMonthlyBudget(state.ledger, state.month, totalBudget);
     if (result.ok) {
       state.ledger = result.ledger;

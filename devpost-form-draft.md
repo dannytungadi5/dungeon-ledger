@@ -69,7 +69,7 @@ and stale-error clearing, the badge explainer dialog, the HP bar's
 aria-valuenow sync, the Peaceful Mode note, the empty-state demo button; (5)
 the MCP server, its wiring, tests and README docs; (6) the demo-video tour
 script (public/js/tour.js, runs only with ?tour=1) and its evidence card
-(public/tour-evidence.txt). (7) round-3 review fixes: user-facing error messages in rupiah instead of cents, decimal amounts now rejected instead of silently truncated, Category kept in sync with Type, and an empty run banner hidden after Reset, plus 2 tests. Items 4–7 were hand-built
+(public/tour-evidence.txt). (7) round-3 review fixes: user-facing error messages in rupiah instead of cents, decimal amounts now rejected instead of silently truncated, Category kept in sync with Type, an empty run banner hidden after Reset, the Category re-sync after a successful post, "an expense/an income" grammar, the "1 check" badge grammar and strict budget-editor parsing, plus 3 tests. Items 4–7 were hand-built
 because Kiro's monthly credit limit was reached mid-project; Kiro's remaining
 planned work was completed by hand and is disclosed here.*
 
