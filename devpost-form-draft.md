@@ -150,4 +150,4 @@ and keeping both honest.
 
 
 ## Video
-YouTube link: [PASTE YouTube link after upload]
+YouTube link: https://youtu.be/ThbeSh3M3MY
