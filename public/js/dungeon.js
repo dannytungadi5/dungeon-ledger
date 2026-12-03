@@ -52,9 +52,9 @@ export const CATEGORY_MONSTERS = {
     hpPerUnit: 1.2
   },
   'rent': {
-    id: 'dragon',
-    name: 'Dragon',
-    glyph: 'D',
+    id: 'rent_golem',
+    name: 'Rent Golem',
+    glyph: 'G',
     hpPerUnit: 3.0  // Boss-class
   },
   'utilities': {

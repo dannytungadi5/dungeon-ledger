@@ -57,7 +57,7 @@ export default async function uiSmokeTests() {
     'mimic',
     'lich',
     'skeleton',
-    'dragon',
+    'rent_golem',
   ];
 
   runTest('art.js exports a monsters map', () => {

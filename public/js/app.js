@@ -13,9 +13,7 @@ import {
   postTransaction,
   expense,
   income,
-  spendByCategory,
-  totalSpend,
-  formatCurrency,
+  formatCurrencyWhole,
   setMonthlyBudget,
 } from './ledger.js';
 
@@ -33,10 +31,13 @@ let state = {
   currentRoomIndex: 0,
   run: null,
   isDemo: false,
+  // Track the previous run state so we only auto-open the modal once,
+  // right when the user's own action flips it to victory/dead.
+  _prevRunState: null,
 };
 
 function currentMonth() {
-  return new Date().toISOString().slice(0, 7); // YYYY-MM
+  return new Date().toISOString().slice(0, 7);
 }
 
 // ─── Persistence ─────────────────────────────────────────────────────────────
@@ -58,104 +59,171 @@ function rebuildRun() {
 }
 
 function isMonthEnded(month) {
-  const now = currentMonth();
-  return month < now;
+  return month < currentMonth();
 }
 
-// ─── Render ───────────────────────────────────────────────────────────────────
+// ─── Money ───────────────────────────────────────────────────────────────────
 
-function formatRp(cents) {
-  return formatCurrency(cents, state.settings.currency);
+/** Whole-rupiah display: "Rp 9.700.000" */
+function fmt(cents) {
+  return formatCurrencyWhole(cents, state.settings.currency);
 }
+
+/** Full-precision display for the advanced accounting table */
+function fmtExact(cents) {
+  const abs = Math.abs(cents);
+  const major = Math.floor(abs / 100);
+  const rem = abs % 100;
+  const sign = cents < 0 ? '-' : '';
+  const majorStr = major.toLocaleString('id-ID');
+  if (rem === 0) return `${sign}${state.settings.currency} ${majorStr}`;
+  return `${sign}${state.settings.currency} ${majorStr},${String(rem).padStart(2, '0')}`;
+}
+
+// ─── Render helpers ───────────────────────────────────────────────────────────
 
 function renderVerifiedBadge() {
   const v = verifyLedger(state.ledger);
   const badge = document.getElementById('ledger-verified');
   if (!badge) return;
   badge.textContent = v.ok
-    ? `✓ Ledger verified (${v.checks} checks)`
-    : `⚠ ${v.errors.length} errors`;
-  badge.className = v.ok ? 'ledger-verified' : 'ledger-verified error';
+    ? `Ledger verified (${v.checks} checks)`
+    : `${v.errors.length} ledger errors`;
+  badge.className = v.ok ? 'ledger-verified' : 'ledger-verified ledger-error';
 }
 
 function renderHUD() {
   const run = state.run;
-  const hpEl = document.getElementById('player-hp');
-  const hpBarEl = document.getElementById('hp-bar-fill');
-  const stateEl = document.getElementById('run-state');
-  const budgetEl = document.getElementById('budget-remaining');
-
   if (!run) return;
 
-  const hp = run.playerHp;
-  const spent = run.report.spent;
-  const budget = run.report.budget;
+  const hp   = run.playerHp;          // 0-100
+  const spent   = run.report.spent;
+  const budget  = run.report.budget;
   const remaining = budget - spent;
 
-  if (hpEl) hpEl.textContent = `${hp} HP`;
+  // ── HP number ──
+  const hpNumEl = document.getElementById('player-hp-num');
+  if (hpNumEl) hpNumEl.textContent = `${hp} / 100 HP`;
+
+  // ── HP bar ──
+  const hpBarEl = document.getElementById('hp-bar-fill');
   if (hpBarEl) {
     hpBarEl.style.width = `${hp}%`;
-    hpBarEl.style.background =
-      hp > 50 ? 'linear-gradient(90deg,#6fbf73,#ff9a3c)'
-      : hp > 25 ? '#ff9a3c'
-      : '#d8453b';
+    hpBarEl.className = 'hp-bar-fill ' + (hp > 50 ? 'hp-green' : hp > 25 ? 'hp-amber' : 'hp-red');
   }
-  if (budgetEl)
+
+  // ── Budget line ──
+  const budgetEl = document.getElementById('budget-remaining');
+  if (budgetEl) {
     budgetEl.textContent = budget > 0
-      ? `${formatRp(remaining)} of ${formatRp(budget)} remaining`
-      : 'No budget set';
+      ? `${fmt(remaining)} left of ${fmt(budget)}`
+      : 'No budget set for this month';
+  }
+
+  // ── Run state chip ──
+  const stateEl = document.getElementById('run-state');
   if (stateEl) {
-    const labels = { active: 'Active', victory: 'Victory', dead: 'Dead', alive: 'Active' };
-    stateEl.textContent = labels[run.state] || run.state;
-    stateEl.className = `run-state ${run.state}`;
+    const labels = { active: 'Active', alive: 'Active', victory: 'Victory!', dead: 'Dead' };
+    stateEl.textContent = labels[run.state] ?? run.state;
+    stateEl.className = `run-state run-state-${run.state === 'alive' ? 'active' : run.state}`;
+  }
+
+  // ── Run-state banner inside HUD ──
+  renderRunBanner();
+}
+
+function renderRunBanner() {
+  const banner = document.getElementById('run-banner');
+  if (!banner || !state.run) return;
+  const { state: s, report: r } = state.run;
+
+  if (s === 'victory') {
+    banner.className = 'run-banner run-banner-victory';
+    banner.innerHTML = `
+      <span>Victory! Saved ${fmt(r.saved)} this month.</span>
+      <button class="btn-sm btn-moss" id="btn-view-victory">View report card</button>`;
+    banner.hidden = false;
+    document.getElementById('btn-view-victory')
+      ?.addEventListener('click', () => openModal('victory-screen'));
+  } else if (s === 'dead') {
+    banner.className = 'run-banner run-banner-dead';
+    banner.innerHTML = `
+      <span>Permadeath — overspent by ${fmt(Math.abs(r.saved))}.</span>
+      <button class="btn-sm btn-ember" id="btn-view-death">View report card</button>`;
+    banner.hidden = false;
+    document.getElementById('btn-view-death')
+      ?.addEventListener('click', () => openModal('death-screen'));
+  } else {
+    banner.hidden = true;
+    banner.innerHTML = '';
   }
 }
+
+// ─── Map ─────────────────────────────────────────────────────────────────────
 
 function renderMap() {
   const container = document.getElementById('dungeon-map');
   if (!container || !state.run) return;
   container.innerHTML = '';
 
+  if (state.run.rooms.length === 0) {
+    container.innerHTML =
+      '<p class="map-empty">No rooms yet — log a transaction to begin your run.</p>';
+    return;
+  }
+
   state.run.rooms.forEach((room, i) => {
     const btn = document.createElement('button');
-    btn.className = `room room-${room.type}${i === state.currentRoomIndex ? ' room-current' : ''}${room.cleared ? ' room-cleared' : ''}`;
-    btn.setAttribute('aria-label', `Room ${i + 1}: ${room.transaction.memo}`);
+    const isCurrent = i === state.currentRoomIndex;
+    const classes = [
+      'room',
+      `room-${room.type}`,
+      isCurrent ? 'room-current' : '',
+      room.cleared ? 'room-cleared' : '',
+    ].filter(Boolean).join(' ');
+    btn.className = classes;
+    btn.setAttribute('aria-label',
+      `Room ${i + 1}: ${room.transaction.memo}${room.monster ? ` — ${room.monster.name}` : ''}`);
 
-    // Icon
-    const iconDiv = document.createElement('div');
-    iconDiv.className = 'room-icon';
-    iconDiv.innerHTML = roomIcon(room);
-    btn.appendChild(iconDiv);
+    const svgStr = _art ? _roomIconSync(room) : '';
 
-    // Index label
-    const idx = document.createElement('div');
-    idx.className = 'room-index';
-    idx.textContent = String(i + 1);
-    btn.appendChild(idx);
+    // Monster mini-bar
+    let monsterChunk = '';
+    if (room.monster) {
+      const pct = Math.round((room.monster.hp / room.monster.maxHp) * 100);
+      const amtStr = fmt(room.monster.amount);
+      monsterChunk = `
+        <div class="room-monster-name">${room.monster.name}</div>
+        <div class="room-monster-amt">${amtStr}</div>
+        <div class="room-mini-bar"><div class="room-mini-bar-fill" style="width:${pct}%"></div></div>`;
+    } else if (room.type === 'treasure') {
+      const amt = room.treasure ? fmt(room.treasure.amount) : '';
+      monsterChunk = `<div class="room-monster-name">Income</div><div class="room-monster-amt">${amt}</div>`;
+    } else {
+      monsterChunk = `<div class="room-monster-name">Transfer</div>`;
+    }
+
+    btn.innerHTML = `
+      <div class="room-icon">${svgStr}</div>
+      <div class="room-meta">${monsterChunk}</div>
+      <div class="room-index">${i + 1}</div>`;
 
     btn.addEventListener('click', () => selectRoom(i));
     btn.addEventListener('keydown', e => {
       if (e.key === 'ArrowRight') selectRoom(Math.min(i + 1, state.run.rooms.length - 1));
-      if (e.key === 'ArrowLeft') selectRoom(Math.max(i - 1, 0));
+      if (e.key === 'ArrowLeft')  selectRoom(Math.max(i - 1, 0));
     });
 
     container.appendChild(btn);
   });
 }
 
-function roomIcon(room) {
-  import('./ui/art.js').then(art => {
-    // This is called only in async context in the actual import chain
-    // For synchronous inline rendering we use pre-imported glyphs via initIcons
-  });
-  return _art ? _roomIconSync(room) : `<span>${room.type === 'monster' ? '☠' : room.type === 'treasure' ? '◈' : '†'}</span>`;
-}
-
 let _art = null;
 
 function _roomIconSync(room) {
   const { monsters, treasureIcon, shrineIcon } = _art;
-  if (room.type === 'monster' && room.monster) return monsters[room.monster.id] || monsters.skeleton;
+  if (room.type === 'monster' && room.monster)
+    return monsters[room.monster.id] ?? monsters.skeleton;
   if (room.type === 'treasure') return treasureIcon;
   return shrineIcon;
 }
@@ -164,16 +232,16 @@ function renderRoomDetail(room) {
   const panel = document.getElementById('room-detail');
   if (!panel) return;
   if (!room) {
-    panel.innerHTML = '<p class="muted">Select a room to see details.</p>';
+    panel.innerHTML = '<p class="text-muted">Select a room to see details.</p>';
     return;
   }
 
   const desc = describeRoom(room);
-  const tx = room.transaction;
+  const tx   = room.transaction;
 
   let monsterHtml = '';
   if (room.monster) {
-    const svg = _art ? (_art.monsters[room.monster.id] || _art.monsters.skeleton) : '';
+    const svg = _art ? (_art.monsters[room.monster.id] ?? _art.monsters.skeleton) : '';
     const pct = Math.round((room.monster.hp / room.monster.maxHp) * 100);
     monsterHtml = `
       <div class="monster-card monster-spawn">
@@ -181,27 +249,27 @@ function renderRoomDetail(room) {
         <div class="monster-info">
           <strong>${room.monster.name}</strong>
           <div class="hp-bar">
-            <div class="hp-bar-label">${room.monster.hp}/${room.monster.maxHp} HP</div>
-            <div class="hp-bar-track"><div class="hp-bar-fill" style="width:${pct}%"></div></div>
+            <div class="hp-bar-label">${room.monster.hp} / ${room.monster.maxHp} HP</div>
+            <div class="hp-bar-track">
+              <div class="hp-bar-fill hp-red" style="width:${pct}%"></div>
+            </div>
           </div>
         </div>
       </div>`;
-  }
-
-  if (room.type === 'treasure' && room.treasure && _art) {
-    monsterHtml = `<div class="room-icon" style="width:80px;height:80px">${_art.treasureIcon}</div>`;
+  } else if (room.type === 'treasure' && room.treasure && _art) {
+    monsterHtml = `<div class="detail-icon">${_art.treasureIcon}</div>`;
   }
 
   panel.innerHTML = `
     <h3>${desc.title}</h3>
     <p>${tx.memo}</p>
-    <p class="muted">${tx.date}</p>
+    <p class="text-muted">${tx.date}</p>
     ${monsterHtml}
-    <table class="trial-balance" style="margin-top:0.5rem">
+    <table class="trial-balance" style="margin-top:0.75rem">
       <thead><tr><th>Account</th><th>Amount</th></tr></thead>
       <tbody>
         ${tx.postings.map(p =>
-          `<tr><td>${p.account}</td><td class="amount">${formatRp(p.amount)}</td></tr>`
+          `<tr><td>${p.account}</td><td class="amount">${fmtExact(p.amount)}</td></tr>`
         ).join('')}
       </tbody>
     </table>`;
@@ -216,80 +284,122 @@ function selectRoom(index) {
 function renderCombatLog() {
   const el = document.getElementById('combat-log');
   if (!el || !state.run) return;
-  if (state.run.combatLog.length === 0) {
-    el.innerHTML = '<p>No combat yet.</p>';
-    return;
-  }
-  el.innerHTML = state.run.combatLog.map(line => `<p>${line}</p>`).join('');
+  el.innerHTML = state.run.combatLog.length === 0
+    ? '<p>No combat yet.</p>'
+    : state.run.combatLog.map(line => `<p>${line}</p>`).join('');
 }
 
 function renderTrialBalance() {
   const container = document.getElementById('trial-balance-body');
   if (!container) return;
   const accounts = listAccounts(state.ledger);
-  const all = [...accounts.assets, ...accounts.expenses, ...accounts.income, ...accounts.liabilities];
+  const all = [
+    ...accounts.assets,
+    ...accounts.expenses,
+    ...accounts.income,
+    ...accounts.liabilities,
+  ];
+  if (all.length === 0) {
+    container.innerHTML =
+      '<tr><td colspan="2" class="text-muted">No transactions yet.</td></tr>';
+    return;
+  }
   container.innerHTML = all.map(name => {
     const bal = getBalance(state.ledger, name);
-    return `<tr><td>${name}</td><td class="amount">${formatRp(bal)}</td></tr>`;
+    return `<tr><td>${name}</td><td class="amount">${fmtExact(bal)}</td></tr>`;
   }).join('');
 }
 
-function renderAll() {
+// ─── End-screen modal ────────────────────────────────────────────────────────
+
+let _lastFocusedEl = null;
+
+function openModal(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+
+  // Populate report
+  if (id === 'victory-screen') renderVictoryReport();
+  if (id === 'death-screen')   renderDeathReport();
+
+  _lastFocusedEl = document.activeElement;
+  el.hidden = false;
+
+  // Trap focus on first button
+  const first = el.querySelector('button');
+  first?.focus();
+}
+
+function closeModal(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.hidden = true;
+  _lastFocusedEl?.focus();
+}
+
+function renderVictoryReport() {
+  const r = state.run?.report;
+  if (!r) return;
+  const el = document.getElementById('victory-report');
+  if (!el) return;
+  const lines = Object.entries(r.monstersByType)
+    .map(([t, c]) => `<li>${t}: ${c}</li>`).join('');
+  const totalRooms = r.totalRooms;
+  // All rooms are "cleared" on a completed run
+  const clearedRooms = isMonthEnded(state.month) ? totalRooms : r.roomsCleared;
+  el.innerHTML = `
+    <dl>
+      <dt>Budget</dt><dd>${fmt(r.budget)}</dd>
+      <dt>Spent</dt><dd>${fmt(r.spent)}</dd>
+      <dt>Saved</dt><dd>${fmt(r.saved)}</dd>
+      <dt>Rooms</dt><dd>${clearedRooms} / ${totalRooms}</dd>
+    </dl>
+    <h4 style="margin-top:1rem">Monsters slain</h4>
+    <ul>${lines || '<li>None</li>'}</ul>`;
+  const summary = document.getElementById('victory-summary');
+  if (summary)
+    summary.textContent = `You survived ${state.month} with ${fmt(r.saved)} to spare.`;
+}
+
+function renderDeathReport() {
+  const r = state.run?.report;
+  if (!r) return;
+  const el = document.getElementById('death-report');
+  if (!el) return;
+  el.innerHTML = `
+    <dl>
+      <dt>Budget</dt><dd>${fmt(r.budget)}</dd>
+      <dt>Spent</dt><dd>${fmt(r.spent)}</dd>
+      <dt>Overspent by</dt><dd class="danger">${fmt(Math.abs(r.saved))}</dd>
+    </dl>`;
+  const summary = document.getElementById('death-summary');
+  if (summary)
+    summary.textContent = `The dungeon has claimed you in ${state.month}.`;
+}
+
+// ─── Full render cycle ────────────────────────────────────────────────────────
+
+/**
+ * @param {boolean} [triggeredByUser] - true when called from a user form action
+ */
+function renderAll(triggeredByUser = false) {
+  const prevState = state._prevRunState;
   rebuildRun();
+  const newState = state.run?.state;
+
   renderVerifiedBadge();
   renderHUD();
   renderMap();
   renderRoomDetail(state.run ? state.run.rooms[state.currentRoomIndex] : null);
   renderCombatLog();
   renderTrialBalance();
-  renderEndScreen();
-}
 
-function renderEndScreen() {
-  const victory = document.getElementById('victory-screen');
-  const death = document.getElementById('death-screen');
-  if (!victory || !death || !state.run) return;
-
-  if (state.run.state === 'victory') {
-    victory.classList.remove('hidden');
-    death.classList.add('hidden');
-    renderVictoryReport();
-  } else if (state.run.state === 'dead') {
-    death.classList.remove('hidden');
-    victory.classList.add('hidden');
-    renderDeathReport();
-  } else {
-    victory.classList.add('hidden');
-    death.classList.add('hidden');
+  // Auto-open modal ONLY when the user's own action just flipped the run to terminal
+  if (triggeredByUser && newState !== prevState) {
+    if (newState === 'victory') openModal('victory-screen');
+    if (newState === 'dead')    openModal('death-screen');
   }
-}
-
-function renderVictoryReport() {
-  const r = state.run.report;
-  const el = document.getElementById('victory-report');
-  if (!el) return;
-  const lines = Object.entries(r.monstersByType)
-    .map(([t, c]) => `<li>${t}: ${c}</li>`).join('');
-  el.innerHTML = `
-    <dl>
-      <dt>Budget</dt><dd>${formatRp(r.budget)}</dd>
-      <dt>Spent</dt><dd>${formatRp(r.spent)}</dd>
-      <dt>Saved</dt><dd>${formatRp(r.saved)}</dd>
-      <dt>Rooms</dt><dd>${r.roomsCleared}/${r.totalRooms}</dd>
-    </dl>
-    <h4>Monsters</h4><ul>${lines || '<li>None</li>'}</ul>`;
-}
-
-function renderDeathReport() {
-  const r = state.run.report;
-  const el = document.getElementById('death-report');
-  if (!el) return;
-  el.innerHTML = `
-    <dl>
-      <dt>Budget</dt><dd>${formatRp(r.budget)}</dd>
-      <dt>Spent</dt><dd>${formatRp(r.spent)}</dd>
-      <dt>Overspent by</dt><dd class="danger">${formatRp(Math.abs(r.saved))}</dd>
-    </dl>`;
+  state._prevRunState = newState;
 }
 
 function shakeScreen() {
@@ -298,55 +408,49 @@ function shakeScreen() {
   setTimeout(() => document.body.classList.remove('screen-shake'), 400);
 }
 
-// ─── Form Handling ────────────────────────────────────────────────────────────
+// ─── Form ────────────────────────────────────────────────────────────────────
 
 function setupTransactionForm() {
-  const form = document.getElementById('tx-form');
-  const errorEl = document.getElementById('transaction-error');
-  const advancedToggle = document.getElementById('show-advanced');
-  const advancedPanel = document.getElementById('advanced-panel');
+  const form       = document.getElementById('tx-form');
+  const errorEl    = document.getElementById('transaction-error');
+  const advToggle  = document.getElementById('show-advanced');
+  const advPanel   = document.getElementById('advanced-panel');
 
-  if (advancedToggle && advancedPanel) {
-    advancedToggle.addEventListener('click', () => {
-      const open = advancedPanel.style.display !== 'none';
-      advancedPanel.style.display = open ? 'none' : 'block';
-      advancedToggle.textContent = open ? 'Show Advanced' : 'Hide Advanced';
-      if (!open) renderAdvancedPreview();
-    });
-  }
-
-  if (!form) return;
-
-  form.addEventListener('input', () => {
-    if (advancedPanel && advancedPanel.style.display !== 'none') renderAdvancedPreview();
+  advToggle?.addEventListener('click', () => {
+    const open = advPanel.style.display !== 'none';
+    advPanel.style.display = open ? 'none' : 'block';
+    advToggle.textContent  = open ? 'Show Advanced' : 'Hide Advanced';
+    if (!open) renderAdvancedPreview();
   });
 
-  form.addEventListener('submit', (e) => {
+  form?.addEventListener('input', () => {
+    if (advPanel?.style.display !== 'none') renderAdvancedPreview();
+  });
+
+  form?.addEventListener('submit', e => {
     e.preventDefault();
-    errorEl.textContent = '';
+    errorEl.textContent  = '';
     errorEl.style.display = 'none';
 
-    const data = new FormData(form);
-    const type = data.get('type');
-    const dateVal = data.get('date');
-    const amountRp = parseInt(data.get('amount'), 10);
-    const category = data.get('category');
-    const memo = data.get('memo');
-    const account = data.get('account');
+    const data       = new FormData(form);
+    const type       = data.get('type');
+    const dateVal    = data.get('date');
+    const amountRp   = parseInt(data.get('amount'), 10);
+    const category   = data.get('category');
+    const memo       = data.get('memo');
+    const account    = data.get('account');
 
     if (!dateVal || !amountRp || !category || !memo || !account) {
       showError(errorEl, 'All fields are required.');
       return;
     }
 
-    // Amount is in Rp, convert to cents (1 Rp = 100 cents)
     const amountCents = amountRp * 100;
     let result;
 
     if (type === 'expense') {
       result = expense(state.ledger, { date: dateVal, memo, category, amount: amountCents, from: account });
     } else {
-      // For income, category is the income account
       const incomeCat = category.startsWith('Income:') ? category : `Income:${category}`;
       result = income(state.ledger, { date: dateVal, memo, category: incomeCat, amount: amountCents, to: account });
     }
@@ -361,39 +465,38 @@ function setupTransactionForm() {
     state.isDemo = false;
     document.getElementById('demo-banner')?.classList.add('hidden');
     persist();
-    renderAll();
+    renderAll(/* triggeredByUser */ true);
     form.reset();
-    // Set date to today as default
     const dateInput = form.querySelector('[name=date]');
     if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
   });
 }
 
 function renderAdvancedPreview() {
-  const form = document.getElementById('tx-form');
+  const form    = document.getElementById('tx-form');
   const preview = document.getElementById('advanced-preview');
   if (!form || !preview) return;
 
-  const data = new FormData(form);
-  const type = data.get('type');
-  const dateVal = data.get('date') || '—';
-  const amountRp = parseInt(data.get('amount'), 10) || 0;
-  const category = data.get('category') || '—';
-  const memo = data.get('memo') || '—';
-  const account = data.get('account') || '—';
+  const data        = new FormData(form);
+  const type        = data.get('type');
+  const dateVal     = data.get('date') || '—';
+  const amountRp    = parseInt(data.get('amount'), 10) || 0;
+  const category    = data.get('category') || '—';
+  const memo        = data.get('memo') || '—';
+  const account     = data.get('account') || '—';
   const amountCents = amountRp * 100;
 
   let postings;
   if (type === 'expense') {
     postings = [
-      { account: category, amount: amountCents, side: 'DR' },
-      { account, amount: -amountCents, side: 'CR' },
+      { account: category, amount:  amountCents, side: 'DR' },
+      { account,           amount: -amountCents, side: 'CR' },
     ];
   } else {
     const incomeCat = category.startsWith('Income:') ? category : `Income:${category}`;
     postings = [
-      { account, amount: amountCents, side: 'DR' },
-      { account: incomeCat, amount: -amountCents, side: 'CR' },
+      { account,              amount:  amountCents, side: 'DR' },
+      { account: incomeCat,   amount: -amountCents, side: 'CR' },
     ];
   }
 
@@ -403,13 +506,15 @@ function renderAdvancedPreview() {
     <table class="trial-balance">
       <thead><tr><th></th><th>Account</th><th>Amount</th></tr></thead>
       <tbody>
-        ${postings.map(p => `<tr><td>${p.side}</td><td>${p.account}</td><td class="amount">${formatRp(p.amount)}</td></tr>`).join('')}
+        ${postings.map(p =>
+          `<tr><td>${p.side}</td><td>${p.account}</td><td class="amount">${fmtExact(p.amount)}</td></tr>`
+        ).join('')}
       </tbody>
     </table>`;
 }
 
 function showError(el, msg) {
-  el.textContent = msg;
+  el.textContent   = msg;
   el.style.display = 'block';
 }
 
@@ -422,193 +527,179 @@ function setupMonthControls() {
     monthSel.addEventListener('change', () => {
       state.month = monthSel.value;
       state.currentRoomIndex = 0;
+      state._prevRunState = null;
       renderAll();
     });
   }
 
-  const budgetForm = document.getElementById('budget-form');
-  if (budgetForm) {
-    budgetForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const data = new FormData(budgetForm);
-      const totalBudget = parseInt(data.get('total-budget'), 10) * 100; // Rp to cents
-      if (isNaN(totalBudget) || totalBudget <= 0) return;
-      const result = setMonthlyBudget(state.ledger, state.month, totalBudget);
-      if (result.ok) {
-        state.ledger = result.ledger;
-        persist();
-        renderAll();
-      }
-    });
-  }
+  document.getElementById('budget-form')?.addEventListener('submit', e => {
+    e.preventDefault();
+    const data = new FormData(e.target);
+    const totalBudget = parseInt(data.get('total-budget'), 10) * 100;
+    if (isNaN(totalBudget) || totalBudget <= 0) return;
+    const result = setMonthlyBudget(state.ledger, state.month, totalBudget);
+    if (result.ok) {
+      state.ledger = result.ledger;
+      persist();
+      renderAll();
+    }
+  });
 }
 
 // ─── Footer Actions ───────────────────────────────────────────────────────────
 
 function setupFooterActions() {
-  // Load victory demo
   document.getElementById('btn-load-demo')?.addEventListener('click', () => {
     const { ledger, settings, month } = buildDemoState();
-    state.ledger = ledger;
-    state.settings = settings;
-    state.month = month;
-    state.isDemo = true;
-    state.currentRoomIndex = 0;
+    state.ledger = ledger; state.settings = settings;
+    state.month = month; state.isDemo = true;
+    state.currentRoomIndex = 0; state._prevRunState = null;
     document.getElementById('demo-banner')?.classList.remove('hidden');
-    document.getElementById('month-select') && (document.getElementById('month-select').value = month);
-    persist();
-    renderAll();
+    const ms = document.getElementById('month-select');
+    if (ms) ms.value = month;
+    persist(); renderAll();
   });
 
-  // Load doomed demo
   document.getElementById('btn-load-doomed')?.addEventListener('click', () => {
     const { ledger, settings, month } = buildDoomedDemo();
-    state.ledger = ledger;
-    state.settings = settings;
-    state.month = month;
-    state.isDemo = true;
-    state.currentRoomIndex = 0;
+    state.ledger = ledger; state.settings = settings;
+    state.month = month; state.isDemo = true;
+    state.currentRoomIndex = 0; state._prevRunState = null;
     document.getElementById('demo-banner')?.classList.remove('hidden');
-    document.getElementById('month-select') && (document.getElementById('month-select').value = month);
-    persist();
-    renderAll();
+    const ms = document.getElementById('month-select');
+    if (ms) ms.value = month;
+    persist(); renderAll();
   });
 
-  // Reset
   document.getElementById('btn-reset')?.addEventListener('click', () => {
-    if (confirm('Reset all data? This cannot be undone.')) {
-      state.ledger = createLedger();
-      state.month = currentMonth();
-      state.currentRoomIndex = 0;
-      state.isDemo = false;
-      document.getElementById('demo-banner')?.classList.add('hidden');
-      persist();
-      renderAll();
-    }
+    if (!confirm('Reset all data? This cannot be undone.')) return;
+    state.ledger = createLedger();
+    state.month  = currentMonth();
+    state.currentRoomIndex = 0; state.isDemo = false; state._prevRunState = null;
+    document.getElementById('demo-banner')?.classList.add('hidden');
+    persist(); renderAll();
   });
 
-  // Export CSV
   document.getElementById('btn-export-csv')?.addEventListener('click', () => {
-    const csv = toCsv(state.ledger);
-    downloadFile(csv, `dungeon-ledger-${state.month}.csv`, 'text/csv');
+    downloadFile(toCsv(state.ledger), `dungeon-ledger-${state.month}.csv`, 'text/csv');
   });
 
-  // Export JSON
   document.getElementById('btn-export-json')?.addEventListener('click', () => {
-    const json = exportState(state.ledger, state.settings);
-    downloadFile(json, `dungeon-ledger-${state.month}.json`, 'application/json');
+    downloadFile(exportState(state.ledger, state.settings),
+      `dungeon-ledger-${state.month}.json`, 'application/json');
   });
 
-  // Import JSON
   document.getElementById('btn-import-json')?.addEventListener('click', () => {
     const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = '.json';
+    input.type = 'file'; input.accept = '.json';
     input.addEventListener('change', async () => {
       if (!input.files?.length) return;
-      const text = await input.files[0].text();
-      const result = importState(text);
-      if (!result.ok) {
-        alert(`Import failed: ${result.error}`);
-        return;
-      }
-      state.ledger = result.ledger;
-      state.settings = result.settings;
-      state.isDemo = false;
+      const result = importState(await input.files[0].text());
+      if (!result.ok) { alert(`Import failed: ${result.error}`); return; }
+      state.ledger = result.ledger; state.settings = result.settings;
+      state.isDemo = false; state._prevRunState = null;
       document.getElementById('demo-banner')?.classList.add('hidden');
-      persist();
-      renderAll();
+      persist(); renderAll();
     });
     input.click();
   });
 
-  // Peaceful toggle
-  document.getElementById('peaceful-toggle')?.addEventListener('change', (e) => {
+  document.getElementById('peaceful-toggle')?.addEventListener('change', e => {
     state.settings.peacefulMode = e.target.checked;
-    persist();
-    renderAll();
+    persist(); renderAll();
   });
 
-  // Demo banner dismiss
   document.getElementById('dismiss-demo')?.addEventListener('click', () => {
     document.getElementById('demo-banner')?.classList.add('hidden');
   });
 }
 
-// ─── End Screen Actions ───────────────────────────────────────────────────────
+// ─── End-Screen Button Wiring ────────────────────────────────────────────────
 
 function setupEndScreens() {
-  // Victory – copy report
+  // Esc closes any open modal
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    ['victory-screen', 'death-screen'].forEach(id => {
+      if (!document.getElementById(id)?.hidden) closeModal(id);
+    });
+  });
+
   document.getElementById('btn-copy-report')?.addEventListener('click', () => {
     const r = state.run?.report;
     if (!r) return;
-    const lines = Object.entries(r.monstersByType).map(([t, c]) => `  ${t}: ${c}`).join('\n');
-    const text = `DUNGEON LEDGER – Run Report\nBudget: ${formatRp(r.budget)}\nSpent: ${formatRp(r.spent)}\nSaved: ${formatRp(r.saved)}\nRooms: ${r.roomsCleared}/${r.totalRooms}\nMonsters:\n${lines || '  None'}`;
+    const lines = Object.entries(r.monstersByType)
+      .map(([t, c]) => `  ${t}: ${c}`).join('\n');
+    const text =
+      `DUNGEON LEDGER – Run Report\n` +
+      `Month:   ${state.month}\n` +
+      `Budget:  ${fmt(r.budget)}\n` +
+      `Spent:   ${fmt(r.spent)}\n` +
+      `Saved:   ${fmt(r.saved)}\n` +
+      `Rooms:   ${r.roomsCleared}/${r.totalRooms}\n` +
+      `Monsters:\n${lines || '  None'}`;
     navigator.clipboard?.writeText(text).catch(() => prompt('Copy report:', text));
   });
 
-  // Victory – new run
-  document.getElementById('btn-new-run')?.addEventListener('click', () => {
-    document.getElementById('victory-screen')?.classList.add('hidden');
-  });
+  document.getElementById('btn-new-run')?.addEventListener('click', () =>
+    closeModal('victory-screen'));
 
-  // Death – peaceful new run
   document.getElementById('btn-peaceful-run')?.addEventListener('click', () => {
     state.settings.peacefulMode = true;
     const toggle = document.getElementById('peaceful-toggle');
     if (toggle) toggle.checked = true;
-    document.getElementById('death-screen')?.classList.add('hidden');
-    persist();
-    renderAll();
+    closeModal('death-screen');
+    persist(); renderAll();
   });
 
-  // Death – review ledger
-  document.getElementById('btn-review-ledger')?.addEventListener('click', () => {
-    document.getElementById('death-screen')?.classList.add('hidden');
-  });
+  document.getElementById('btn-review-ledger')?.addEventListener('click', () =>
+    closeModal('death-screen'));
 }
 
 // ─── Utility ─────────────────────────────────────────────────────────────────
 
 function downloadFile(content, filename, type) {
   const blob = new Blob([content], { type });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
   URL.revokeObjectURL(url);
 }
 
 // ─── Boot ─────────────────────────────────────────────────────────────────────
 
 async function init() {
-  // Load art module
   _art = await import('./ui/art.js');
+
+  // Inject SVG title mark (replaces the placeholder span)
+  const titleMark = document.getElementById('title-mark');
+  if (titleMark && _art.hero) titleMark.innerHTML = _art.hero;
+
+  // Inject end-screen icons
+  const victoryIconEl = document.getElementById('victory-icon');
+  if (victoryIconEl && _art.victoryIcon) victoryIconEl.innerHTML = _art.victoryIcon;
+  const deathIconEl = document.getElementById('death-icon');
+  if (deathIconEl && _art.deathIcon) deathIconEl.innerHTML = _art.deathIcon;
 
   // Restore from storage or load demo
   const stored = loadState();
   if (stored) {
-    state.ledger = stored.ledger;
+    state.ledger   = stored.ledger;
     state.settings = stored.settings;
-    state.isDemo = false;
+    state.isDemo   = false;
     document.getElementById('demo-banner')?.classList.add('hidden');
   } else {
-    // First load – show victory demo
     const { ledger, settings, month } = buildDemoState();
-    state.ledger = ledger;
-    state.settings = settings;
-    state.month = month;
+    state.ledger = ledger; state.settings = settings; state.month = month;
     state.isDemo = true;
     document.getElementById('demo-banner')?.classList.remove('hidden');
-    document.getElementById('month-select') && (document.getElementById('month-select').value = month);
+    const ms = document.getElementById('month-select');
+    if (ms) ms.value = month;
   }
 
-  // Set peaceful toggle state
   const toggle = document.getElementById('peaceful-toggle');
   if (toggle) toggle.checked = state.settings.peacefulMode;
 
-  // Set default date
   const dateInput = document.querySelector('[name=date]');
   if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
 
@@ -617,7 +708,10 @@ async function init() {
   setupFooterActions();
   setupEndScreens();
 
-  renderAll();
+  // Record the initial state so we don't auto-open the modal on first load
+  rebuildRun();
+  state._prevRunState = state.run?.state ?? null;
+  renderAll(/* triggeredByUser */ false);
 }
 
 if (typeof document !== 'undefined') {

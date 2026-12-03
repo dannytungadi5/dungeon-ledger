@@ -200,8 +200,8 @@ export default async function dungeonTests() {
     }
     
     const rent = getMonsterForCategory('rent');
-    if (rent.id !== 'dragon') {
-      throw new Error(`Expected dragon, got ${rent.id}`);
+    if (rent.id !== 'rent_golem') {
+      throw new Error(`Expected rent_golem, got ${rent.id}`);
     }
   });
   

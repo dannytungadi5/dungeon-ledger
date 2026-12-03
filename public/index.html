@@ -12,23 +12,26 @@
 
     <!-- ═══ Header ═══ -->
     <header class="app-header" role="banner">
-      <h1 class="app-title">⚔ Dungeon Ledger</h1>
+      <h1 class="app-title">
+        <!-- SVG sword+ledger mark injected by app.js into #title-mark; plain text fallback -->
+        <span id="title-mark" class="title-mark" aria-hidden="true"></span>
+        Dungeon Ledger
+      </h1>
       <p class="app-tagline">A real double-entry ledger that happens to be a roguelike.</p>
 
       <div class="header-controls">
         <span class="ledger-verified" id="ledger-verified" role="status" aria-live="polite">
-          ✓ Ledger verified
+          Ledger verified
         </span>
 
         <label class="toggle-peaceful">
-          <input type="checkbox" id="peaceful-toggle" aria-label="Peaceful mode (no permadeath)">
+          <input type="checkbox" id="peaceful-toggle" aria-label="Peaceful mode — no permadeath">
           Peaceful Mode
         </label>
 
-        <label>
-          <span style="font-size:0.875rem;color:#9b8f86">Month</span>
-          <input type="month" id="month-select" aria-label="Select month"
-            style="padding:0.25rem 0.5rem;background:#0d0a0c;border:1px solid #241d21;color:#efe6d8;border-radius:4px">
+        <label class="month-label">
+          <span class="form-field-label">Month</span>
+          <input type="month" id="month-select" aria-label="Select month" class="month-input">
         </label>
       </div>
     </header>
@@ -36,83 +39,19 @@
     <!-- ═══ Demo Banner ═══ -->
     <div class="demo-banner hidden" id="demo-banner" role="alert">
       <span>You are viewing a demo month. Start fresh to enter your own data.</span>
-      <button class="btn-secondary" id="dismiss-demo" aria-label="Dismiss demo banner">Dismiss</button>
+      <button class="btn-sm btn-stone" id="dismiss-demo">Dismiss</button>
     </div>
 
-    <!-- ═══ HUD ═══ -->
-    <section class="hud" aria-label="Player status">
-      <div class="hud-row">
-        <div class="hud-item">
-          <div class="hud-label">Hero HP (Budget)</div>
-          <div class="hud-value" id="player-hp" aria-live="polite">100 HP</div>
-          <div class="hp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
-            <div class="hp-bar-track">
-              <div class="hp-bar-fill" id="hp-bar-fill" style="width:100%"></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="hud-item">
-          <div class="hud-label">Budget Remaining</div>
-          <div class="hud-value amount" id="budget-remaining">—</div>
-        </div>
-
-        <div class="hud-item">
-          <div class="hud-label">Run State</div>
-          <span class="run-state active" id="run-state" aria-live="polite">Active</span>
-        </div>
-      </div>
-
-      <!-- Budget editor -->
-      <details>
-        <summary style="cursor:pointer;color:#9b8f86;font-size:0.875rem">Edit monthly budget</summary>
-        <form id="budget-form" style="margin-top:0.75rem">
-          <div class="form-row">
-            <label>
-              <span>Monthly Budget (Rp)</span>
-              <input type="number" name="total-budget" min="1" step="1" placeholder="e.g. 7500000"
-                style="max-width:260px">
-            </label>
-          </div>
-          <button type="submit" class="btn-secondary" style="margin-top:0.5rem">Set Budget</button>
-        </form>
-      </details>
-    </section>
-
-    <!-- ═══ Dungeon Map ═══ -->
-    <section class="dungeon-section" aria-label="Dungeon map">
-      <h2 style="margin-bottom:1rem">Dungeon Map</h2>
-
-      <div id="dungeon-map" class="dungeon-map" role="list" aria-label="Dungeon rooms">
-        <p style="color:#9b8f86;grid-column:1/-1">No rooms yet. Log a transaction to begin your run.</p>
-      </div>
-
-      <div style="display:grid;grid-template-columns:1fr;gap:1rem">
-
-        <div id="room-detail" style="min-height:120px;padding:1rem;background:#1a1518;border-radius:6px;border:1px solid #241d21">
-          <p style="color:#9b8f86">Select a room to see details.</p>
-        </div>
-
-        <div>
-          <h3 style="margin-bottom:0.5rem">Combat Log</h3>
-          <div class="combat-log" id="combat-log" aria-live="polite" aria-label="Combat log">
-            <p>No combat yet.</p>
-          </div>
-        </div>
-
-      </div>
-    </section>
-
-    <!-- ═══ Transaction Form ═══ -->
-    <section class="transaction-form" aria-label="Log a transaction">
+    <!-- ═══ Transaction Form (mobile-first: form above map) ═══ -->
+    <section class="card section-form" aria-label="Log a transaction">
       <h2>Log a Transaction</h2>
 
       <form id="tx-form" novalidate>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:1rem">
+        <div class="form-grid">
 
           <div class="form-row">
             <label>
-              <span>Type</span>
+              <span class="form-field-label">Type</span>
               <select name="type" required aria-required="true">
                 <option value="expense">Expense</option>
                 <option value="income">Income</option>
@@ -122,14 +61,14 @@
 
           <div class="form-row">
             <label>
-              <span>Date</span>
+              <span class="form-field-label">Date</span>
               <input type="date" name="date" required aria-required="true">
             </label>
           </div>
 
           <div class="form-row">
             <label>
-              <span>Amount (Rp)</span>
+              <span class="form-field-label">Amount (Rp, whole rupiah)</span>
               <input type="number" name="amount" required aria-required="true"
                 min="1" step="1" placeholder="e.g. 50000">
             </label>
@@ -137,7 +76,7 @@
 
           <div class="form-row">
             <label>
-              <span>Category / Account</span>
+              <span class="form-field-label">Category</span>
               <select name="category" required aria-required="true">
                 <optgroup label="Expenses">
                   <option value="Expenses:Food">Food</option>
@@ -161,7 +100,7 @@
 
           <div class="form-row">
             <label>
-              <span>Memo</span>
+              <span class="form-field-label">Memo</span>
               <input type="text" name="memo" required aria-required="true"
                 placeholder="e.g. Groceries at Indomaret">
             </label>
@@ -169,7 +108,7 @@
 
           <div class="form-row">
             <label>
-              <span>Asset Account</span>
+              <span class="form-field-label">Asset Account</span>
               <select name="account" required aria-required="true">
                 <option value="Assets:Cash">Cash</option>
                 <option value="Assets:Bank">Bank</option>
@@ -177,21 +116,18 @@
             </label>
           </div>
 
-        </div><!-- grid -->
+        </div><!-- .form-grid -->
 
-        <!-- Advanced double-entry panel -->
-        <div style="margin-top:1rem">
-          <button type="button" id="show-advanced" class="btn-secondary" style="font-size:0.875rem">
-            Show Advanced
-          </button>
-          <div id="advanced-panel" style="display:none;margin-top:1rem">
-            <div id="advanced-preview" style="padding:0.75rem;background:#0d0a0c;border-radius:4px;border:1px solid #241d21;font-size:0.875rem">
+        <div class="advanced-wrap">
+          <button type="button" id="show-advanced" class="btn-sm btn-stone">Show Advanced</button>
+          <div id="advanced-panel" style="display:none;margin-top:0.75rem">
+            <div id="advanced-preview" class="advanced-preview">
               Fill in the form above to preview the posting.
             </div>
           </div>
         </div>
 
-        <div class="form-actions" style="margin-top:1rem">
+        <div class="form-actions">
           <button type="submit" class="btn-primary">Post Transaction</button>
         </div>
 
@@ -199,66 +135,132 @@
       </form>
     </section>
 
+    <!-- ═══ HUD ═══ -->
+    <section class="card hud" aria-label="Player status">
+
+      <!-- Run-state banner (victory / dead summary with "View report card" button) -->
+      <div id="run-banner" class="run-banner" hidden></div>
+
+      <div class="hud-row">
+
+        <div class="hud-item">
+          <div class="hud-label">Budget remaining (HP)</div>
+          <div class="hud-value" id="player-hp-num" aria-live="polite">— / 100 HP</div>
+          <div class="hp-bar" role="progressbar"
+               aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"
+               aria-label="Budget HP bar">
+            <div class="hp-bar-track">
+              <div class="hp-bar-fill hp-green" id="hp-bar-fill" style="width:100%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-item">
+          <div class="hud-label">Budget</div>
+          <div class="hud-value amount" id="budget-remaining">—</div>
+        </div>
+
+        <div class="hud-item">
+          <div class="hud-label">Run State</div>
+          <span class="run-state run-state-active" id="run-state" aria-live="polite">Active</span>
+        </div>
+
+      </div><!-- .hud-row -->
+
+      <!-- Budget editor -->
+      <details class="budget-details">
+        <summary class="budget-summary">Edit monthly budget</summary>
+        <form id="budget-form" class="budget-form">
+          <div class="form-row">
+            <label>
+              <span class="form-field-label">Monthly Budget (whole Rp)</span>
+              <input type="number" name="total-budget" min="1" step="1"
+                placeholder="e.g. 7500000" class="budget-input">
+            </label>
+          </div>
+          <button type="submit" class="btn-sm btn-stone" style="margin-top:0.5rem">Set Budget</button>
+        </form>
+      </details>
+    </section>
+
+    <!-- ═══ Dungeon Map ═══ -->
+    <section class="card dungeon-section" aria-label="Dungeon map">
+      <h2>Dungeon Map</h2>
+
+      <div id="dungeon-map" class="dungeon-map" role="list" aria-label="Dungeon rooms"></div>
+
+      <div class="detail-row">
+        <div id="room-detail" class="room-detail">
+          <p class="text-muted">Select a room to see details.</p>
+        </div>
+
+        <div class="combat-wrap">
+          <h3>Combat Log</h3>
+          <div class="combat-log" id="combat-log" aria-live="polite" aria-label="Combat log">
+            <p>No combat yet.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ═══ Trial Balance ═══ -->
-    <section class="dungeon-section" aria-label="Trial balance">
+    <section class="card dungeon-section" aria-label="Trial balance">
       <h2>Ledger – Trial Balance</h2>
-      <p style="color:#9b8f86;font-size:0.875rem;margin-bottom:1rem">
+      <p class="text-muted section-note">
         Sum of all account balances is always zero (double-entry invariant).
       </p>
-      <table class="trial-balance" role="table">
-        <thead>
-          <tr><th>Account</th><th>Balance</th></tr>
-        </thead>
-        <tbody id="trial-balance-body">
-          <tr><td colspan="2" style="color:#9b8f86">No transactions yet.</td></tr>
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table class="trial-balance" role="table">
+          <thead><tr><th>Account</th><th>Balance</th></tr></thead>
+          <tbody id="trial-balance-body">
+            <tr><td colspan="2" class="text-muted">No transactions yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <!-- ═══ Footer Actions ═══ -->
-    <section class="footer-actions" aria-label="Data actions">
-      <h2 style="margin-bottom:1rem">Actions</h2>
+    <section class="card footer-actions" aria-label="Data actions">
+      <h2>Actions</h2>
       <div class="action-row">
-        <button class="btn-secondary" id="btn-load-demo">Load Victory Demo</button>
-        <button class="btn-secondary" id="btn-load-doomed">Load Doomed Demo</button>
-        <button class="btn-secondary" id="btn-export-csv">Export CSV</button>
-        <button class="btn-secondary" id="btn-export-json">Export JSON</button>
-        <button class="btn-secondary" id="btn-import-json">Import JSON</button>
-        <button class="btn-danger" id="btn-reset">Reset</button>
+        <button class="btn-sm btn-stone" id="btn-load-demo">Load Victory Demo</button>
+        <button class="btn-sm btn-stone" id="btn-load-doomed">Load Doomed Demo</button>
+        <button class="btn-sm btn-stone" id="btn-export-csv">Export CSV</button>
+        <button class="btn-sm btn-stone" id="btn-export-json">Export JSON</button>
+        <button class="btn-sm btn-stone" id="btn-import-json">Import JSON</button>
+        <button class="btn-sm btn-danger" id="btn-reset">Reset</button>
       </div>
     </section>
 
   </div><!-- .app-container -->
 
-  <!-- ═══ Victory Screen ═══ -->
-  <div id="victory-screen" class="end-screen hidden" role="dialog"
-    aria-modal="true" aria-label="Victory screen" aria-live="assertive">
-
-    <div style="width:100px;height:100px;margin-bottom:1.5rem" id="victory-icon"></div>
-    <h2 style="color:#6fbf73">Victory Achieved!</h2>
-    <p id="victory-summary" style="margin-bottom:1rem;color:#9b8f86"></p>
-
-    <div class="report-card" id="victory-report"></div>
-
-    <div class="end-screen-actions">
-      <button class="btn-primary" id="btn-copy-report">Copy Report Card</button>
-      <button class="btn-secondary" id="btn-new-run">Review Ledger</button>
+  <!-- ═══ Victory Modal ═══ -->
+  <div id="victory-screen" class="end-screen" role="dialog"
+       aria-modal="true" aria-labelledby="victory-heading" hidden>
+    <div class="end-screen-inner">
+      <div class="end-screen-icon" id="victory-icon"></div>
+      <h2 id="victory-heading" class="end-heading-victory">Victory Achieved!</h2>
+      <p id="victory-summary" class="text-muted end-summary"></p>
+      <div class="report-card" id="victory-report"></div>
+      <div class="end-screen-actions">
+        <button class="btn-primary" id="btn-copy-report">Copy Report Card</button>
+        <button class="btn-secondary" id="btn-new-run">Review Ledger</button>
+      </div>
     </div>
   </div>
 
-  <!-- ═══ Death Screen ═══ -->
-  <div id="death-screen" class="end-screen hidden" role="dialog"
-    aria-modal="true" aria-label="Game over screen" aria-live="assertive">
-
-    <div style="width:100px;height:100px;margin-bottom:1.5rem" id="death-icon"></div>
-    <h2 style="color:#d8453b">Permadeath</h2>
-    <p id="death-summary" style="margin-bottom:1rem;color:#9b8f86"></p>
-
-    <div class="report-card" id="death-report"></div>
-
-    <div class="end-screen-actions">
-      <button class="btn-primary" id="btn-peaceful-run">New Run (Peaceful Mode)</button>
-      <button class="btn-secondary" id="btn-review-ledger">Review the Ledger</button>
+  <!-- ═══ Death Modal ═══ -->
+  <div id="death-screen" class="end-screen" role="dialog"
+       aria-modal="true" aria-labelledby="death-heading" hidden>
+    <div class="end-screen-inner">
+      <div class="end-screen-icon" id="death-icon"></div>
+      <h2 id="death-heading" class="end-heading-death">Permadeath</h2>
+      <p id="death-summary" class="text-muted end-summary"></p>
+      <div class="report-card" id="death-report"></div>
+      <div class="end-screen-actions">
+        <button class="btn-primary" id="btn-peaceful-run">New Run (Peaceful Mode)</button>
+        <button class="btn-secondary" id="btn-review-ledger">Review the Ledger</button>
+      </div>
     </div>
   </div>
 

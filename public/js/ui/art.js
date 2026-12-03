@@ -209,9 +209,9 @@ export const monsterSkeleton = `
 </svg>`;
 
 /**
- * Dragon (Rent category - boss-sized)
+ * Rent Golem (Rent category - boss-sized)
  */
-export const monsterDragon = `
+export const monsterRentGolem = `
 <svg viewBox="0 0 100 90" xmlns="http://www.w3.org/2000/svg">
   <!-- Body -->
   <ellipse cx="50" cy="50" rx="30" ry="20" fill="#d8453b"/>
@@ -250,7 +250,8 @@ export const monsters = {
   mimic: monsterMimic,
   lich: monsterLich,
   skeleton: monsterSkeleton,
-  dragon: monsterDragon,
+  dragon: monsterRentGolem,     // legacy key kept for safety
+  rent_golem: monsterRentGolem,
 };
 
 /**

@@ -446,5 +446,30 @@ export function formatCurrency(cents, symbol = 'Rp') {
   return `${sign}${symbol} ${formatted}`;
 }
 
+/**
+ * Format currency as whole units with dot-thousands, no decimals.
+ * Shows decimals only when there are sub-unit cents (e.g. 50 cents).
+ * e.g. 970000000 cents -> "Rp 9.700.000"
+ *      970000050 cents -> "Rp 9.700.000,50"
+ */
+export function formatCurrencyWhole(cents, symbol = 'Rp') {
+  const abs = Math.abs(cents);
+  const major = Math.floor(abs / 100);
+  const remainder = abs % 100;
+  const sign = cents < 0 ? '-' : '';
+
+  const majorFormatted = major.toLocaleString('id-ID', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0
+  });
+
+  if (remainder === 0) {
+    return `${sign}${symbol} ${majorFormatted}`;
+  }
+
+  const decPart = remainder.toString().padStart(2, '0');
+  return `${sign}${symbol} ${majorFormatted},${decPart}`;
+}
+
 // Export account types constant
 export { ACCOUNT_TYPES };
