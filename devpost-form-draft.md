@@ -1,5 +1,5 @@
 # Devpost draft — Dungeon Ledger (Kiroween 2026, Frankenstein)
-# DRAFT for review only — DO NOT SUBMIT without Alex's explicit approval.
+# DRAFT for review only — DO NOT SUBMIT.
 
 ## Project name
 Dungeon Ledger
@@ -125,4 +125,4 @@ and keeping both honest.
 
 
 ## Video
-YouTube link: [PASTE after Alex uploads]
+YouTube link: [PASTE YouTube link after upload]
