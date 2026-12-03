@@ -1,21 +1,30 @@
 /**
- * Dungeon Ledger – torch-lit dungeon theme
- * Mobile-first, keyboard navigable, WCAG AA contrast
+ * Dungeon Ledger – Torchlit Ledger design
+ * Illuminated manuscript in the dark. Engraved, candle-lit, hand-drawn.
+ * Mobile-first · WCAG AA contrast · prefers-reduced-motion respected
  */
 
 /* ═══ Tokens ════════════════════════════════════════════════════════════════ */
 :root {
-  --bg:          #0d0a0c;   /* near-black warm */
-  --stone-dark:  #1e1820;   /* panel bg – lifted from #1a1518 for contrast */
-  --stone-mid:   #2e2530;   /* raised borders, was #241d21 */
-  --stone-lite:  #3d3341;   /* hover / inner surfaces */
-  --amber:       #ff9a3c;   /* torch amber */
-  --ember:       #d8453b;   /* danger / death */
-  --moss:        #6fbf73;   /* safe / victory */
-  --bone:        #efe6d8;   /* primary text */
-  --muted:       #c2b4a8;   /* secondary text – raised from #9b8f86 for AA */
-  --muted-dim:   #9b8f86;   /* decorative only, never on text */
+  /* Core palette — unchanged */
+  --bg:          #0d0a0c;
+  --stone-dark:  #1e1820;
+  --stone-mid:   #2e2530;
+  --stone-lite:  #3d3341;
+  --amber:       #ff9a3c;
+  --ember:       #d8453b;
+  --moss:        #6fbf73;
+  --bone:        #efe6d8;
+  --muted:       #c2b4a8;
+  --muted-dim:   #9b8f86;
 
+  /* New: parchment-gold for engraved accents */
+  --gold:        #d9a441;
+  --gold-faint:  rgba(217, 164, 65, 0.18);
+  --gold-rule:   rgba(217, 164, 65, 0.30);
+
+  /* Typography */
+  --font-fell:   'IM Fell English', 'IM Fell English SC', ui-serif, Georgia, serif;
   --font-serif:  ui-serif, Georgia, 'Times New Roman', serif;
   --font-mono:   ui-monospace, 'Cascadia Code', 'Courier New', monospace;
   --font-sans:   system-ui, -apple-system, sans-serif;
@@ -27,24 +36,44 @@
 
 /* ═══ Reset ═════════════════════════════════════════════════════════════════ */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
 html { scroll-behavior: smooth; }
 
+/* ── Body: very subtle ruled-line texture via repeating linear gradient ───── */
 body {
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.6;
-  background: var(--bg);
+  background-color: var(--bg);
+  /*
+   * Faint horizontal rules at 24px intervals (line-height baseline).
+   * Two gradients stacked: one for the rule line, one for the base colour.
+   * Contrast delta is < 3% — purely decorative, invisible to low-vision readers.
+   */
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 23px,
+      rgba(255, 154, 60, 0.03) 23px,
+      rgba(255, 154, 60, 0.03) 24px
+    );
   color: var(--bone);
   min-height: 100vh;
   overflow-x: hidden;
 }
 
+/* ═══ Typography ════════════════════════════════════════════════════════════ */
+/*
+ * IM Fell English is used for all display headings and the HUD labels.
+ * Body copy, form controls, and amounts stay on the system stack.
+ */
 h1, h2, h3, h4 {
-  font-family: var(--font-serif);
-  font-weight: 600;
-  line-height: 1.25;
+  font-family: var(--font-fell);
+  font-weight: 400;          /* IM Fell is already bold at regular weight */
+  font-style: normal;
+  line-height: 1.2;
   margin-bottom: 0.5rem;
+  letter-spacing: 0.01em;
 }
 h1 { font-size: 1.75rem; }
 h2 { font-size: 1.375rem; }
@@ -60,38 +89,85 @@ h3 { font-size: 1.125rem; }
   gap: 1rem;
 }
 
-/* ═══ Card ══════════════════════════════════════════════════════════════════ */
+/* ═══ Card — engraved double-rule border ════════════════════════════════════ */
+/*
+ * Outer edge: 1px stone-lite.
+ * Inner edge: inset box-shadow 1px gold at low opacity — the "engraving".
+ */
 .card {
   background: var(--stone-dark);
-  border: 1px solid var(--stone-mid);
+  border: 1px solid var(--stone-lite);
   border-radius: var(--r-lg);
   padding: 1.25rem;
+  box-shadow:
+    inset 0 0 0 1px var(--gold-rule),   /* inner gold rule */
+    0 2px 8px rgba(0, 0, 0, 0.5);       /* lift shadow */
 }
 
-/* ═══ Header ════════════════════════════════════════════════════════════════ */
-.app-header { }   /* inherits .card */
+/* ═══ Header — candle-glow behind the title ═════════════════════════════════ */
+.app-header {
+  position: relative;
+  overflow: hidden;        /* keep the glow clipped to the card */
+}
+
+/*
+ * Soft radial candle glow — purely decorative, behind all content.
+ * Warm amber bloom centred top-left where the title mark sits.
+ */
+.app-header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 70% 60% at 8% 20%,
+    rgba(255, 154, 60, 0.11) 0%,
+    rgba(255, 154, 60, 0.04) 45%,
+    transparent 100%
+  );
+  pointer-events: none;
+  border-radius: inherit;
+}
 
 .app-title {
+  font-family: var(--font-fell);
   font-size: 1.75rem;
   color: var(--amber);
   display: flex;
   align-items: center;
   gap: 0.5rem;
   margin-bottom: 0.25rem;
+  /* Subtle candle text-glow on the title */
+  text-shadow: 0 0 24px rgba(255, 154, 60, 0.35), 0 1px 2px rgba(0,0,0,0.6);
+  /* Prevent wrapping at 390 px */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
+/* ── Title mark (SVG) with slow torch flicker ─────────────────────────────── */
 .title-mark {
   display: inline-flex;
-  width: 2.5rem;
+  width: 2.5rem;         /* ~40 px — matches the viewBox */
   height: 2.5rem;
   flex-shrink: 0;
+  animation: title-flicker 4s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px rgba(255, 154, 60, 0.6));
 }
 .title-mark svg { width: 100%; height: 100%; }
+
+@keyframes title-flicker {
+  0%, 100% { opacity: 1;    filter: drop-shadow(0 0 6px  rgba(255,154,60,0.60)); }
+  20%       { opacity: 0.92; filter: drop-shadow(0 0 10px rgba(255,154,60,0.80)); }
+  40%       { opacity: 0.97; filter: drop-shadow(0 0 4px  rgba(255,154,60,0.45)); }
+  60%       { opacity: 0.90; filter: drop-shadow(0 0 12px rgba(255,154,60,0.90)); }
+  80%       { opacity: 0.95; filter: drop-shadow(0 0 5px  rgba(255,154,60,0.50)); }
+}
 
 .app-tagline {
   color: var(--muted);
   font-size: 0.9rem;
   margin-bottom: 1rem;
+  font-style: italic;
+  font-family: var(--font-fell);
 }
 
 .header-controls {
@@ -108,7 +184,7 @@ h3 { font-size: 1.125rem; }
   gap: 0.25rem;
   padding: 0.25rem 0.625rem;
   background: var(--moss);
-  color: #0a150b;             /* dark green – high contrast on moss */
+  color: #0a150b;
   border-radius: var(--r-sm);
   font-size: 0.8125rem;
   font-weight: 700;
@@ -131,10 +207,11 @@ h3 { font-size: 1.125rem; }
   accent-color: var(--amber);
 }
 
-.month-label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
+.month-label { display: flex; flex-direction: column; gap: 0.2rem; }
+.form-field-label {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  font-weight: 600;
 }
 .month-input {
   padding: 0.3rem 0.5rem;
@@ -150,7 +227,7 @@ h3 { font-size: 1.125rem; }
 /* ═══ Demo banner ═══════════════════════════════════════════════════════════ */
 .demo-banner {
   background: var(--amber);
-  color: #200e00;             /* dark on amber = AA */
+  color: #200e00;
   padding: 0.75rem 1rem;
   border-radius: var(--r-md);
   display: flex;
@@ -162,7 +239,7 @@ h3 { font-size: 1.125rem; }
 }
 .demo-banner.hidden { display: none; }
 
-/* ═══ Run-state banner inside HUD ═══════════════════════════════════════════ */
+/* ═══ Run-state banner ══════════════════════════════════════════════════════ */
 .run-banner {
   padding: 0.75rem 1rem;
   border-radius: var(--r-sm);
@@ -170,31 +247,28 @@ h3 { font-size: 1.125rem; }
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  font-weight: 600;
-  font-size: 0.9rem;
+  font-family: var(--font-fell);
+  font-weight: 400;
+  font-size: 1rem;
   margin-bottom: 1rem;
 }
 .run-banner-victory { background: var(--moss); color: #0a150b; }
 .run-banner-dead    { background: var(--ember); color: var(--bone); }
 
 /* ═══ HUD ════════════════════════════════════════════════════════════════════ */
-.hud { }
-
 .hud-row {
   display: flex;
   flex-wrap: wrap;
   gap: 1.25rem;
   margin-bottom: 1rem;
 }
-
 .hud-item { flex: 1; min-width: 180px; }
 
 .hud-label {
-  font-size: 0.8125rem;
+  font-family: var(--font-fell);
+  font-size: 0.875rem;
   color: var(--muted);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   margin-bottom: 0.25rem;
 }
 
@@ -210,13 +284,14 @@ h3 { font-size: 1.125rem; }
   display: inline-block;
   padding: 0.25rem 0.75rem;
   border-radius: var(--r-sm);
-  font-weight: 700;
-  font-size: 0.875rem;
+  font-family: var(--font-fell);
+  font-weight: 400;
+  font-size: 0.9375rem;
   min-height: 2rem;
 }
-.run-state-active  { background: var(--amber);  color: #200e00; }
-.run-state-victory { background: var(--moss);   color: #0a150b; }
-.run-state-dead    { background: var(--ember);  color: var(--bone); }
+.run-state-active  { background: var(--amber); color: #200e00; }
+.run-state-victory { background: var(--moss);  color: #0a150b; }
+.run-state-dead    { background: var(--ember); color: var(--bone); }
 
 /* ═══ HP bar ═════════════════════════════════════════════════════════════════ */
 .hp-bar { margin: 0; }
@@ -234,6 +309,8 @@ h3 { font-size: 1.125rem; }
   border-radius: var(--r-sm);
   overflow: hidden;
   border: 1px solid var(--stone-lite);
+  /* Engraved inner shadow */
+  box-shadow: inset 0 1px 3px rgba(0,0,0,0.5);
 }
 
 .hp-bar-fill {
@@ -241,15 +318,26 @@ h3 { font-size: 1.125rem; }
   transition: width 0.6s ease-out, background-color 0.4s ease;
 }
 .hp-green { background: var(--moss); }
-.hp-amber { background: var(--amber); }
+.hp-amber { background: linear-gradient(90deg, var(--amber), #e07010); }
 .hp-red   { background: var(--ember); }
 
-/* ═══ Budget details ═════════════════════════════════════════════════════════ */
+/* Red flash when HP drops — toggled by JS adding .hp-hit */
+@keyframes hp-flash {
+  0%  { filter: brightness(1.8) saturate(1.5); }
+  60% { filter: brightness(1.0) saturate(1.0); }
+  100%{ filter: brightness(1.0) saturate(1.0); }
+}
+.hp-hit {
+  animation: hp-flash 0.5s ease-out forwards;
+}
+
+/* ═══ Budget editor ══════════════════════════════════════════════════════════ */
 .budget-details { margin-top: 0.75rem; }
 .budget-summary {
   cursor: pointer;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-family: var(--font-fell);
+  font-size: 0.9rem;
   user-select: none;
   padding: 0.25rem 0;
 }
@@ -262,50 +350,57 @@ h3 { font-size: 1.125rem; }
 
 .dungeon-map {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);   /* 3 col on mobile */
+  grid-template-columns: repeat(3, 1fr);
   gap: 0.5rem;
   margin-bottom: 1rem;
-  overflow-x: auto;                        /* scrollable if many rooms */
+  overflow-x: auto;
 }
 
 /* ── Room card ─────────────────────────────────────────────────────────────── */
 .room {
   position: relative;
   background: var(--stone-mid);
-  border: 2px solid var(--stone-lite);
+  border: 1px solid var(--stone-lite);
   border-radius: var(--r-md);
   padding: 0.4rem;
   cursor: pointer;
-  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+  /*
+   * Engraved look: inset gold line on all rooms, matches .card language.
+   * Override colour per room type below.
+   */
+  box-shadow: inset 0 0 0 1px rgba(217,164,65,0.10);
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s;
   text-align: left;
-  min-height: 110px;          /* readable even on 390px */
+  min-height: 110px;
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
   overflow: hidden;
 }
 
+/* Warm-glow hover — candle light pools on the room */
 .room:hover, .room:focus-visible {
   border-color: var(--amber);
   transform: translateY(-2px);
-  box-shadow: 0 4px 10px rgba(255,154,60,0.25);
+  box-shadow:
+    inset 0 0 0 1px var(--gold-rule),
+    0 0 14px rgba(255,154,60,0.30),
+    0 4px 12px rgba(0,0,0,0.4);
 }
 .room:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 
 .room-current {
   border-color: var(--amber) !important;
-  box-shadow: 0 0 14px rgba(255,154,60,0.55);
+  box-shadow:
+    inset 0 0 0 1px var(--gold-faint),
+    0 0 16px rgba(255,154,60,0.60) !important;
   animation: pulse 2s infinite;
 }
 .room-cleared  { opacity: 0.55; }
-.room-monster  { border-color: var(--ember); }
-.room-treasure { border-color: var(--moss); }
+.room-monster  { border-color: var(--ember); box-shadow: inset 0 0 0 1px rgba(216,69,59,0.20); }
+.room-treasure { border-color: var(--moss);  box-shadow: inset 0 0 0 1px rgba(111,191,115,0.20); }
 
-.room-icon {
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-}
+.room-icon { width: 40px; height: 40px; flex-shrink: 0; }
 .room-icon svg { width: 100%; height: 100%; display: block; }
 
 .room-meta {
@@ -316,11 +411,10 @@ h3 { font-size: 1.125rem; }
 }
 
 .room-monster-name {
+  font-family: var(--font-fell);
   font-size: 0.75rem;
-  font-weight: 700;
   color: var(--bone);
   line-height: 1.2;
-  /* Allow wrapping to 2 lines instead of truncating */
   white-space: normal;
   overflow: hidden;
   display: -webkit-box;
@@ -337,7 +431,6 @@ h3 { font-size: 1.125rem; }
   text-overflow: ellipsis;
 }
 
-/* Mini HP bar on room card */
 .room-mini-bar {
   height: 4px;
   background: var(--stone-dark);
@@ -361,11 +454,10 @@ h3 { font-size: 1.125rem; }
 }
 
 @keyframes pulse {
-  0%, 100% { box-shadow: 0 0 10px rgba(255,154,60,0.5); }
-  50%       { box-shadow: 0 0 22px rgba(255,154,60,0.9); }
+  0%, 100% { box-shadow: inset 0 0 0 1px var(--gold-faint), 0 0 12px rgba(255,154,60,0.50); }
+  50%       { box-shadow: inset 0 0 0 1px var(--gold-rule),  0 0 24px rgba(255,154,60,0.90); }
 }
 
-/* Map empty placeholder */
 .map-empty {
   color: var(--muted);
   font-size: 0.9rem;
@@ -386,6 +478,7 @@ h3 { font-size: 1.125rem; }
   background: var(--bg);
   border-radius: var(--r-sm);
   border: 1px solid var(--stone-mid);
+  box-shadow: inset 0 0 0 1px var(--gold-faint);
 }
 
 /* ── Combat log ──────────────────────────────────────────────────────────── */
@@ -434,12 +527,6 @@ h3 { font-size: 1.125rem; }
   gap: 0.25rem;
 }
 
-.form-field-label {
-  font-size: 0.8125rem;
-  color: var(--muted);
-  font-weight: 600;
-}
-
 .form-row input,
 .form-row select {
   padding: 0.5rem 0.625rem;
@@ -466,6 +553,7 @@ h3 { font-size: 1.125rem; }
   background: var(--bg);
   border-radius: var(--r-sm);
   border: 1px solid var(--stone-mid);
+  box-shadow: inset 0 0 0 1px var(--gold-faint);
   font-size: 0.875rem;
 }
 
@@ -494,17 +582,19 @@ button {
   min-height: 44px;
   padding: 0 1.25rem;
 }
-button:focus-visible {
-  outline: 2px solid var(--amber);
-  outline-offset: 3px;
-}
+button:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
 
 .btn-primary {
   background: var(--amber);
   color: #200e00;
   min-height: 44px;
+  /* Candle-glow on the primary CTA */
+  box-shadow: 0 0 10px rgba(255,154,60,0.25);
 }
-.btn-primary:hover  { background: #e88020; box-shadow: 0 2px 8px rgba(255,154,60,0.4); }
+.btn-primary:hover  {
+  background: #e88020;
+  box-shadow: 0 0 18px rgba(255,154,60,0.50);
+}
 .btn-primary:active { transform: translateY(1px); }
 
 .btn-secondary {
@@ -515,7 +605,7 @@ button:focus-visible {
 }
 .btn-secondary:hover { background: var(--stone-lite); }
 
-/* Small variant — used in banners / actions bar */
+/* Small variant */
 .btn-sm {
   min-height: 36px;
   padding: 0 0.875rem;
@@ -528,10 +618,10 @@ button:focus-visible {
 }
 .btn-sm:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 
-.btn-stone  { background: var(--stone-mid);  color: var(--bone); border: 1px solid var(--stone-lite); }
+.btn-stone { background: var(--stone-mid); color: var(--bone); border: 1px solid var(--stone-lite); }
 .btn-stone:hover { background: var(--stone-lite); }
 
-.btn-moss   { background: var(--moss);  color: #0a150b; }
+.btn-moss  { background: var(--moss);  color: #0a150b; }
 .btn-moss:hover  { background: #58ad5c; }
 
 .btn-ember  { background: var(--ember); color: var(--bone); }
@@ -542,21 +632,13 @@ button:focus-visible {
 
 /* ═══ Footer actions ════════════════════════════════════════════════════════ */
 .footer-actions h2 { margin-bottom: 0.75rem; }
-.action-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
+.action-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
 /* ═══ Trial balance ══════════════════════════════════════════════════════════ */
 .section-note { font-size: 0.875rem; color: var(--muted); margin-bottom: 0.75rem; }
-
 .table-scroll { overflow-x: auto; }
 
-.trial-balance {
-  width: 100%;
-  border-collapse: collapse;
-}
+.trial-balance { width: 100%; border-collapse: collapse; }
 .trial-balance th,
 .trial-balance td {
   padding: 0.5rem 0.625rem;
@@ -566,8 +648,9 @@ button:focus-visible {
 }
 .trial-balance th {
   background: var(--stone-mid);
-  color: var(--amber);
-  font-weight: 700;
+  color: var(--gold);           /* gold for table headers — engraved feel */
+  font-family: var(--font-fell);
+  font-weight: 400;
 }
 .trial-balance td.amount {
   font-family: var(--font-mono);
@@ -587,14 +670,14 @@ button:focus-visible {
   overflow-y: auto;
   animation: fadeIn 0.3s ease;
 }
-/* [hidden] beats display:flex – browser native attribute used */
 .end-screen[hidden] { display: none !important; }
 
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
 .end-screen-inner {
   background: var(--stone-dark);
-  border: 2px solid var(--stone-mid);
+  border: 1px solid var(--stone-lite);
+  box-shadow: inset 0 0 0 1px var(--gold-rule), 0 8px 32px rgba(0,0,0,0.7);
   border-radius: var(--r-lg);
   padding: 2rem;
   max-width: 520px;
@@ -609,8 +692,8 @@ button:focus-visible {
 .end-screen-icon { width: 80px; height: 80px; }
 .end-screen-icon svg { width: 100%; height: 100%; }
 
-.end-heading-victory { color: var(--moss); font-size: 2rem; text-align: center; }
-.end-heading-death   { color: var(--ember); font-size: 2rem; text-align: center; }
+.end-heading-victory { color: var(--moss); font-size: 2rem; text-align: center; font-family: var(--font-fell); }
+.end-heading-death   { color: var(--ember); font-size: 2rem; text-align: center; font-family: var(--font-fell); }
 
 .end-summary { text-align: center; }
 
@@ -618,6 +701,7 @@ button:focus-visible {
   width: 100%;
   background: var(--bg);
   border: 1px solid var(--stone-mid);
+  box-shadow: inset 0 0 0 1px var(--gold-faint);
   border-radius: var(--r-md);
   padding: 1rem;
 }
@@ -637,19 +721,14 @@ button:focus-visible {
 .report-card ul { list-style: none; margin-top: 0.5rem; }
 .report-card li { font-family: var(--font-mono); font-size: 0.875rem; padding: 0.15rem 0; }
 
-.end-screen-actions {
-  display: flex;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  justify-content: center;
-}
+.end-screen-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; justify-content: center; }
 
 /* ═══ Utility ════════════════════════════════════════════════════════════════ */
-.hidden  { display: none !important; }
+.hidden     { display: none !important; }
 .text-muted { color: var(--muted); }
-.amount  { font-family: var(--font-mono); }
+.amount     { font-family: var(--font-mono); }
 
-/* ═══ Animations ═════════════════════════════════════════════════════════════ */
+/* ═══ SVG / torch animations ═════════════════════════════════════════════════ */
 @keyframes spawn {
   0%   { opacity: 0; transform: scale(0.5) translateY(16px); }
   60%  { transform: scale(1.08) translateY(-3px); }
@@ -658,8 +737,8 @@ button:focus-visible {
 .monster-spawn { animation: spawn 0.5s ease-out; }
 
 @keyframes flicker {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  33%       { opacity: 0.9; transform: scale(1.03); }
+  0%, 100% { opacity: 1;    transform: scale(1);    }
+  33%       { opacity: 0.88; transform: scale(1.04); }
   66%       { opacity: 0.95; transform: scale(0.97); }
 }
 .torch-flame      { animation: flicker 2s infinite ease-in-out; }
@@ -668,17 +747,21 @@ button:focus-visible {
 @keyframes shake {
   0%, 100%           { transform: translateX(0); }
   15%, 45%, 75%      { transform: translateX(-4px); }
-  30%, 60%, 90%      { transform: translateX( 4px); }
+  30%, 60%, 90%      { transform: translateX(4px); }
 }
 .screen-shake { animation: shake 0.35s ease; }
 
+/* ═══ prefers-reduced-motion ════════════════════════════════════════════════ */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  .screen-shake { animation: none; }
+  .screen-shake  { animation: none; }
+  .title-mark    { animation: none; filter: none; }
+  .torch-flame, .torch-flame-core { animation: none; }
+  .hp-hit        { animation: none; }
 }
 
 /* ═══ Two-column layout ═════════════════════════════════════════════════════ */
@@ -712,22 +795,16 @@ button:focus-visible {
 .date-notice[hidden] { display: none; }
 
 /* ═══ Responsive ════════════════════════════════════════════════════════════ */
-
-/* Tablet: 2-col form grid, 3-col map (unchanged – already snake) */
 @media (min-width: 600px) {
-  .form-grid { grid-template-columns: repeat(2, 1fr); }
+  .form-grid  { grid-template-columns: repeat(2, 1fr); }
   .detail-row { grid-template-columns: 1fr 1fr; }
-  .app-title { font-size: 2.25rem; }
+  .app-title  { font-size: 2.25rem; }
 }
 
-/* Desktop: 5-col map snake, side-by-side detail */
 @media (min-width: 900px) {
   .dungeon-map { grid-template-columns: repeat(5, 1fr); }
   h1 { font-size: 2.5rem; }
 }
 
-/* ═══ Focus / Keyboard navigation ═══════════════════════════════════════════ */
-:focus-visible {
-  outline: 2px solid var(--amber);
-  outline-offset: 3px;
-}
+/* ═══ Focus / keyboard ═══════════════════════════════════════════════════════ */
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }

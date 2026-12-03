@@ -97,9 +97,16 @@ function renderHUD() {
   // HP bar — color driven by bands, never preset green
   const hpBarEl = document.getElementById('hp-bar-fill');
   if (hpBarEl) {
+    const prevWidth = parseFloat(hpBarEl.style.width) || 0;
     hpBarEl.style.width = `${hp}%`;
     hpBarEl.className = 'hp-bar-fill ' +
       (hp > 50 ? 'hp-green' : hp > 25 ? 'hp-amber' : 'hp-red');
+    // Flash red when HP drops
+    if (hp < prevWidth) {
+      hpBarEl.classList.add('hp-hit');
+      hpBarEl.addEventListener('animationend', () => hpBarEl.classList.remove('hp-hit'),
+        { once: true });
+    }
   }
 
   // Budget line

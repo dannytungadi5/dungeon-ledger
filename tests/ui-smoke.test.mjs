@@ -145,6 +145,38 @@ export default async function uiSmokeTests() {
     }
   });
 
+  await runAsyncTest('index.html links SVG favicon', async () => {
+    const html = await readFile(join(root, 'public/index.html'), 'utf8');
+    if (!html.includes('favicon.svg')) throw new Error('Missing favicon.svg link');
+    if (!existsSync(join(root, 'public/favicon.svg'))) throw new Error('favicon.svg not on disk');
+  });
+
+  await runAsyncTest('index.html loads IM Fell English from Google Fonts', async () => {
+    const html = await readFile(join(root, 'public/index.html'), 'utf8');
+    if (!html.includes('IM+Fell+English')) throw new Error('Missing Google Fonts link for IM Fell English');
+  });
+
+  await runAsyncTest('style.css defines --gold accent variable', async () => {
+    const css = await readFile(join(root, 'public/css/style.css'), 'utf8');
+    if (!css.includes('--gold')) throw new Error('Missing --gold variable');
+  });
+
+  await runAsyncTest('style.css defines hp-hit animation class', async () => {
+    const css = await readFile(join(root, 'public/css/style.css'), 'utf8');
+    if (!css.includes('hp-hit')) throw new Error('Missing .hp-hit class');
+    if (!css.includes('hp-flash')) throw new Error('Missing hp-flash keyframe');
+  });
+
+  await runAsyncTest('style.css defines title-flicker animation', async () => {
+    const css = await readFile(join(root, 'public/css/style.css'), 'utf8');
+    if (!css.includes('title-flicker')) throw new Error('Missing title-flicker keyframe');
+  });
+
+  await runAsyncTest('style.css uses IM Fell English font family', async () => {
+    const css = await readFile(join(root, 'public/css/style.css'), 'utf8');
+    if (!css.includes('IM Fell English')) throw new Error('style.css does not reference IM Fell English');
+  });
+
   await runAsyncTest('index.html has correct meta charset and viewport', async () => {
     const html = await readFile(join(root, 'public/index.html'), 'utf8');
     if (!html.includes('charset="UTF-8"')) {
