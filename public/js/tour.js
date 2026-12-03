@@ -11,7 +11,7 @@
   if (!new URLSearchParams(location.search).has('tour')) return;
 
   // Phase start times (ms). Final values tuned to the VO durations.
-  const T = [0, 7100, 20100, 25200, 32600, 43900, 49600, 66700, 79200];
+  const T = [0, 7100, 20100, 25200, 32600, 43900, 49600, 66700, 82400];
   const END_TAIL = 7000;
 
   const css = `
@@ -71,9 +71,13 @@
     "Overspend, and the run dies. Permadeath. No reload. The dungeon claims another runner.",
     "Peaceful Mode disables permadeath, without touching a single number.",
     "Export the books any time. Our own review caught a real bug here: a missing newline silently dropped the last posting, two hundred eighty thousand rupiah. Fixed, and now the export sums to exactly zero. Verified.",
-    "Built spec-first with Kiro: steering docs, feature specs, agent hooks, one hundred forty-eight property-based tests, and an MCP server that validates the ledger on demand.",
+    "Built spec-first with Kiro: steering docs, feature specs, agent hooks, one hundred forty-eight tests and two thousand five hundred fifty property checks, and an MCP server that validates the ledger on demand.",
     "Dungeon Ledger. Survive the month. Balance the books.",
   ];
+
+  // Suppress the browser download toast in the recording.
+  const _aClick = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () { if (this.hasAttribute('download')) return; return _aClick.call(this); };
 
   function start() {
     // Dismiss the demo banner for clean framing.

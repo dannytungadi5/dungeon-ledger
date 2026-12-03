@@ -1,5 +1,5 @@
 $ node tests/run.mjs
-  ... 148 suites of property-based checks (fast-check) ...
+  ... 148 tests, incl. fast-check properties ...
 Total passed: 148
 Total failed: 0
 Property checks: 2550
